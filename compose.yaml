@@ -1,0 +1,33 @@
+name: docker-browser
+
+services:
+  docker-browser:
+    image: ${BROWSER_IMAGE:-ghcr.io/cainiaocome/docker-browser:latest}
+    container_name: ${BROWSER_CONTAINER_NAME:-docker-browser}
+    restart: unless-stopped
+    ports:
+      - "${BROWSER_BIND_HOST:-0.0.0.0}:${BROWSER_PORT:-8000}:8000"
+    environment:
+      BROWSER_ADMIN_TOKEN: ${BROWSER_ADMIN_TOKEN:-dev-admin-token}
+      BROWSER_TICKET_SECRET: ${BROWSER_TICKET_SECRET:-}
+      BROWSER_DATA_DIR: /data
+      BROWSER_RUNTIME_IMAGE: ${BROWSER_IMAGE:-ghcr.io/cainiaocome/docker-browser:latest}
+      BROWSER_FORWARDED_ALLOW_IPS: ${BROWSER_FORWARDED_ALLOW_IPS:-*}
+      BROWSER_PUBLIC_URL: ${BROWSER_PUBLIC_URL:-}
+      BROWSER_DEFAULT_URL: ${BROWSER_DEFAULT_URL:-https://example.com}
+      BROWSER_DEFAULT_WIDTH: ${BROWSER_DEFAULT_WIDTH:-1440}
+      BROWSER_DEFAULT_HEIGHT: ${BROWSER_DEFAULT_HEIGHT:-900}
+      BROWSER_GPU: ${BROWSER_GPU:-false}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - docker-browser-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  docker-browser-data:
+    name: ${BROWSER_DATA_VOLUME:-docker-browser-data}

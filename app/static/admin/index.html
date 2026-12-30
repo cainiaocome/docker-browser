@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docker Browser</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Crect x='5' y='7' width='22' height='17' rx='3' fill='none' stroke='%235eead4' stroke-width='2'/%3E%3Cpath d='M5 12h22' stroke='%235eead4' stroke-width='2'/%3E%3Ccircle cx='8.5' cy='9.5' r='1' fill='%235eead4'/%3E%3Ccircle cx='11.5' cy='9.5' r='1' fill='%235eead4' opacity='.6'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070c14;
+      --bg-glow: #0d1a2a;
+      --panel: #0f1724;
+      --panel-2: #121d2d;
+      --border: #223044;
+      --border-strong: #31445f;
+      --text: #e8eff7;
+      --muted: #93a4b8;
+      --faint: #6d7f94;
+      --accent: #5eead4;
+      --accent-ink: #04231f;
+      --accent-soft: rgba(94, 234, 212, .12);
+      --blue: #7dd3fc;
+      --green: #6ee7a8;
+      --amber: #fbbf24;
+      --red: #fb8b8b;
+      --shadow: 0 18px 45px rgba(0, 0, 0, .35);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background:
+        radial-gradient(1000px 500px at 80% -10%, rgba(94, 234, 212, .09), transparent 65%),
+        radial-gradient(900px 500px at -10% 20%, rgba(125, 211, 252, .07), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea { font: inherit; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: .9em;
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(255, 255, 255, .06);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(5, 9, 15, .84);
+      backdrop-filter: blur(12px);
+    }
+    .login-card {
+      width: min(430px, 100%);
+      background: linear-gradient(160deg, #131f30, #0d1522 65%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 30px;
+      box-shadow: var(--shadow);
+    }
+    .brand-row { display: flex; align-items: center; gap: 11px; }
+    .brand-mark {
+      width: 38px; height: 38px; flex: none;
+      display: grid; place-items: center;
+      border-radius: 11px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(94, 234, 212, .28);
+      color: var(--accent);
+    }
+    .brand-mark svg { width: 22px; height: 22px; }
+    .brand-title { font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+    .login-card h1 { font-size: 22px; margin: 24px 0 8px; letter-spacing: -.02em; }
+    .login-card p { color: var(--muted); font-size: 13.5px; line-height: 1.55; margin: 0 0 18px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    input[type="text"], input[type="url"], input[type="password"], input[type="number"], select {
+      width: 100%;
+      background: #0a121d;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    input::placeholder { color: #5e6f83; }
+    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(94, 234, 212, .13); }
+    .form-error { color: var(--red); font-size: 12.5px; min-height: 18px; margin: 10px 0 0; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 8px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, .035);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, border-color .15s, transform .05s, opacity .15s;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: rgba(255, 255, 255, .075); border-color: var(--border-strong); }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .btn.primary:hover:not(:disabled) { background: #8af3e2; border-color: #8af3e2; }
+    .btn.danger { color: var(--red); }
+    .btn.danger:hover:not(:disabled) { border-color: rgba(251, 139, 139, .5); background: rgba(251, 139, 139, .08); }
+    .btn.small { min-height: 31px; padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+    .btn svg { width: 14px; height: 14px; }
+    .login-card .btn { width: 100%; min-height: 42px; margin-top: 14px; font-size: 13.5px; }
+    .app { max-width: 1440px; margin: 0 auto; padding: 0 24px 56px; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 0 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, .06);
+      margin-bottom: 22px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; justify-content: flex-end; }
+    .version-chip { font-size: 11.5px; color: var(--faint); padding: 0 4px; }
+    .banner {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(251, 191, 36, .35);
+      background: rgba(251, 191, 36, .08);
+      color: #fde5a1;
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+    .create-panel {
+      background: linear-gradient(150deg, rgba(18, 29, 45, .95), rgba(12, 20, 32, .95));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, .18);
+    }
+    .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .panel-head h2 { font-size: 14.5px; margin: 0; letter-spacing: -.01em; }
+    .panel-head span { font-size: 12px; color: var(--faint); }
+    .create-grid { display: grid; grid-template-columns: 1.15fr 1.7fr .8fr auto; gap: 12px; align-items: end; }
+    .create-actions { align-self: end; }
+    .create-actions .btn { min-height: 40px; padding: 9px 18px; }
+    details.advanced { grid-column: 1 / -1; margin-top: 2px; }
+    details.advanced summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      user-select: none;
+      padding: 4px 0;
+      width: fit-content;
+    }
+    details.advanced summary:hover { color: var(--accent); }
+    .advanced-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 4px 0 14px;
+    }
+    .section-title h2 { font-size: 15px; margin: 0; letter-spacing: -.01em; }
+    .section-title .count { color: var(--faint); font-size: 12px; margin-left: 6px; font-weight: 500; }
+    .sandbox-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(345px, 1fr));
+      gap: 18px;
+    }
+    .empty {
+      grid-column: 1 / -1;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 46px 24px;
+      text-align: center;
+      color: var(--muted);
+      background: rgba(255, 255, 255, .015);
+    }
+    .empty strong { display: block; color: var(--text); font-size: 15px; margin-bottom: 6px; }
+    .card {
+      background: linear-gradient(160deg, rgba(18, 29, 45, .96), rgba(11, 18, 29, .98));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .22);
+      transition: border-color .15s;
+    }
+    .card:hover { border-color: #2b3e57; }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 15px 10px; }
+    .card-name { font-size: 14.5px; font-weight: 700; letter-spacing: -.01em; line-height: 1.3; overflow-wrap: anywhere; }
+    .card-id { font-size: 11px; color: var(--faint); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 3px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+      flex: none;
+      border: 1px solid transparent;
+    }
+    .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .badge.running { color: var(--green); background: rgba(110, 231, 168, .09); border-color: rgba(110, 231, 168, .25); }
+    .badge.starting { color: var(--amber); background: rgba(251, 191, 36, .09); border-color: rgba(251, 191, 36, .25); }
+    .badge.starting::before { animation: pulse 1s ease-in-out infinite alternate; }
+    .badge.stopped { color: #9aa9bb; background: rgba(154, 169, 187, .08); border-color: rgba(154, 169, 187, .2); }
+    .badge.error { color: var(--red); background: rgba(251, 139, 139, .09); border-color: rgba(251, 139, 139, .28); }
+    @keyframes pulse { from { opacity: .35; } to { opacity: 1; } }
+    .preview {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      background:
+        radial-gradient(400px 200px at 50% 20%, rgba(94, 234, 212, .06), transparent 70%),
+        #060b12;
+      border-top: 1px solid rgba(255, 255, 255, .045);
+      border-bottom: 1px solid rgba(255, 255, 255, .045);
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .preview img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .25s; }
+    .preview img.loaded { opacity: 1; }
+    .preview-placeholder {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      color: var(--faint); font-size: 12px; text-align: center; padding: 16px;
+    }
+    .preview-placeholder svg { width: 30px; height: 30px; opacity: .55; }
+    .preview-overlay {
+      position: absolute; left: 10px; bottom: 10px;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(4, 8, 14, .72);
+      border: 1px solid rgba(255, 255, 255, .1);
+      font-size: 10.5px;
+      color: #c4d2e2;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+    }
+    .preview-overlay .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+    .card-body { padding: 12px 15px 14px; display: flex; flex-direction: column; gap: 11px; flex: 1; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: 10.5px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(255, 255, 255, .055);
+      border-radius: 6px;
+      padding: 2px 6px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .url-line {
+      font-size: 11.5px;
+      color: var(--faint);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .error-line {
+      font-size: 11.5px;
+      color: var(--red);
+      background: rgba(251, 139, 139, .07);
+      border: 1px solid rgba(251, 139, 139, .18);
+      border-radius: 7px;
+      padding: 7px 9px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+    .card-actions .btn.primary { flex: 1; min-width: 110px; }
+    .toast-stack {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: min(380px, calc(100vw - 36px));
+    }
+    .toast {
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #101b2a;
+      color: var(--text);
+      font-size: 12.5px;
+      line-height: 1.45;
+      box-shadow: var(--shadow);
+      animation: toast-in .18s ease-out;
+      overflow-wrap: anywhere;
+    }
+    .toast.error { border-color: rgba(251, 139, 139, .4); color: #ffd4d4; }
+    .toast.success { border-color: rgba(110, 231, 168, .35); color: #d6ffe8; }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .footer-note { margin-top: 30px; color: var(--faint); font-size: 11.5px; text-align: center; line-height: 1.6; }
+    @media (max-width: 920px) {
+      .create-grid { grid-template-columns: 1fr 1fr; }
+      .advanced-grid { grid-template-columns: 1fr 1fr; }
+      .create-actions { grid-column: 1 / -1; }
+      .create-actions .btn { width: 100%; }
+    }
+    @media (max-width: 620px) {
+      .app { padding: 0 14px 40px; }
+      .topbar { flex-direction: column; align-items: stretch; }
+      .topbar-right { justify-content: flex-start; }
+      .create-grid, .advanced-grid { grid-template-columns: 1fr; }
+      .sandbox-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="login-overlay" class="login-overlay">
+    <form id="login-form" class="login-card" autocomplete="off">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4" width="19" height="15" rx="2.5"/><path d="M2.5 8.5h19"/><circle cx="5.8" cy="6.3" r=".7" fill="currentColor" stroke="none"/><circle cx="8.2" cy="6.3" r=".7" fill="currentColor" stroke="none" opacity=".6"/></svg>
+        </div>
+        <div>
+          <div class="brand-title">Docker Browser</div>
+          <div class="brand-sub">Chromium sandbox for AI agents</div>
+        </div>
+      </div>
+      <h1>Sign in to your browser host</h1>
+      <p>Enter the admin token configured for this deployment. It is stored only in this browser.</p>
+      <div class="field">
+        <label for="login-token">Admin token</label>
+        <input id="login-token" type="password" placeholder="BROWSER_ADMIN_TOKEN" autocomplete="current-password" required>
+      </div>
+      <p id="login-error" class="form-error" role="alert"></p>
+      <button class="btn primary" type="submit">Sign in</button>
+    </form>
+  </div>
+
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4" width="19" height="15" rx="2.5"/><path d="M2.5 8.5h19"/><circle cx="5.8" cy="6.3" r=".7" fill="currentColor" stroke="none"/><circle cx="8.2" cy="6.3" r=".7" fill="currentColor" stroke="none" opacity=".6"/></svg>
+        </div>
+        <div>
+          <div class="brand-title">Docker Browser</div>
+          <div class="brand-sub">Self-hosted Chromium sessions with live takeover</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="version-chip" class="version-chip"></span>
+        <button id="refresh-btn" class="btn small" type="button">Refresh</button>
+        <button id="logout-btn" class="btn small" type="button">Log out</button>
+      </div>
+    </header>
+
+    <div id="docker-banner" class="banner" hidden></div>
+
+    <section class="create-panel">
+      <div class="panel-head">
+        <h2>New sandbox</h2>
+        <span>Each sandbox is an isolated Chromium container with its own persistent profile.</span>
+      </div>
+      <form id="create-form" autocomplete="off">
+        <div class="create-grid">
+          <div class="field">
+            <label for="create-name">Name <span style="color:var(--faint);font-weight:400">(optional)</span></label>
+            <input id="create-name" type="text" maxlength="63" placeholder="e.g. research-1">
+          </div>
+          <div class="field">
+            <label for="create-url">Start URL</label>
+            <input id="create-url" type="url" placeholder="https://example.com">
+          </div>
+          <div class="field">
+            <label for="create-size">Desktop size</label>
+            <select id="create-size">
+              <option value="1440x900">1440 × 900</option>
+              <option value="1280x800">1280 × 800</option>
+              <option value="1920x1080">1920 × 1080</option>
+              <option value="1024x768">1024 × 768</option>
+            </select>
+          </div>
+          <div class="create-actions">
+            <button id="create-btn" class="btn primary" type="submit">Create &amp; start</button>
+          </div>
+          <details class="advanced">
+            <summary>Advanced options (locale, timezone, proxy)</summary>
+            <div class="advanced-grid">
+              <div class="field">
+                <label for="create-locale">Browser locale</label>
+                <input id="create-locale" type="text" placeholder="en-US">
+              </div>
+              <div class="field">
+                <label for="create-timezone">Timezone</label>
+                <input id="create-timezone" type="text" placeholder="UTC">
+              </div>
+              <div class="field">
+                <label for="create-http-proxy">HTTP proxy</label>
+                <input id="create-http-proxy" type="text" placeholder="http://proxy:8080">
+              </div>
+              <div class="field">
+                <label for="create-https-proxy">HTTPS proxy</label>
+                <input id="create-https-proxy" type="text" placeholder="http://proxy:8080">
+              </div>
+            </div>
+          </details>
+        </div>
+      </form>
+    </section>
+
+    <div class="section-title">
+      <h2>Sandboxes <span id="sandbox-count" class="count">0</span></h2>
+    </div>
+    <div id="sandbox-grid" class="sandbox-grid"></div>
+
+    <div id="footer-note" class="footer-note"></div>
+  </div>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const TOKEN_KEY = "docker-browser-token";
+      const state = {
+        token: localStorage.getItem(TOKEN_KEY) || "",
+        sandboxes: [],
+        busy: new Set(),
+        previews: new Map(),
+        previewInFlight: new Set(),
+        info: null,
+        pollTimer: null,
+        previewTimer: null,
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const loginOverlay = $("login-overlay");
+      const appEl = $("app");
+      const loginForm = $("login-form");
+      const loginInput = $("login-token");
+      const loginError = $("login-error");
+      const createForm = $("create-form");
+      const createBtn = $("create-btn");
+      const grid = $("sandbox-grid");
+      const countEl = $("sandbox-count");
+      const banner = $("docker-banner");
+      const versionChip = $("version-chip");
+      const footerNote = $("footer-note");
+      const toastStack = $("toast-stack");
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[ch]));
+      }
+
+      function toast(message, kind = "") {
+        const node = document.createElement("div");
+        node.className = "toast" + (kind ? " " + kind : "");
+        node.textContent = message;
+        toastStack.appendChild(node);
+        setTimeout(() => {
+          node.style.opacity = "0";
+          node.style.transform = "translateY(4px)";
+          node.style.transition = "opacity .18s, transform .18s";
+          setTimeout(() => node.remove(), 220);
+        }, kind === "error" ? 6000 : 3600);
+      }
+
+      async function api(path, options = {}) {
+        const headers = Object.assign({}, options.headers || {});
+        if (state.token) headers.Authorization = "Bearer " + state.token;
+        const init = Object.assign({}, options, { headers });
+        if (init.body && typeof init.body === "object" && !(init.body instanceof Blob)) {
+          headers["Content-Type"] = "application/json";
+          init.body = JSON.stringify(init.body);
+        }
+        const response = await fetch(path, init);
+        if (response.status === 401) {
+          showLogin("Your token was rejected or has changed.");
+          throw new Error("unauthorized");
+        }
+        if (response.status === 204) return null;
+        const contentType = response.headers.get("content-type") || "";
+        if (!response.ok) {
+          let message = "Request failed (" + response.status + ")";
+          try {
+            if (contentType.includes("json")) {
+              const payload = await response.json();
+              if (payload && payload.detail) message = typeof payload.detail === "string" ? payload.detail : JSON.stringify(payload.detail);
+            } else {
+              const text = await response.text();
+              if (text) message = text.slice(0, 500);
+            }
+          } catch (_) {}
+          throw new Error(message);
+        }
+        if (contentType.includes("application/json")) return response.json();
+        return response;
+      }
+
+      function showLogin(message = "") {
+        appEl.hidden = true;
+        loginOverlay.hidden = false;
+        loginError.textContent = message;
+        loginInput.focus();
+        stopTimers();
+      }
+
+      function showApp() {
+        loginOverlay.hidden = true;
+        appEl.hidden = false;
+      }
+
+      function stopTimers() {
+        if (state.pollTimer) clearInterval(state.pollTimer);
+        if (state.previewTimer) clearInterval(state.previewTimer);
+        state.pollTimer = null;
+        state.previewTimer = null;
+      }
+
+      function startTimers() {
+        stopTimers();
+        state.pollTimer = setInterval(() => { loadSandboxes().catch(() => {}); }, 5000);
+        state.previewTimer = setInterval(() => { refreshPreviews(); }, 4000);
+      }
+
+      function clearPreview(id) {
+        const old = state.previews.get(id);
+        if (old) URL.revokeObjectURL(old);
+        state.previews.delete(id);
+      }
+
+      function statusLabel(status) {
+        if (status === "running") return "Running";
+        if (status === "starting") return "Starting";
+        if (status === "stopped") return "Stopped";
+        if (status === "error") return "Error";
+        return status || "Unknown";
+      }
+
+      function cardHtml(s) {
+        const isBusy = state.busy.has(s.id);
+        const running = s.status === "running";
+        const previewUrl = state.previews.get(s.id);
+        const meta = [
+          `${s.width}×${s.height}`,
+          s.locale || "en-US",
+          s.timezone,
+          (s.http_proxy || s.https_proxy) ? "proxy" : null,
+        ].filter(Boolean);
+        const overlay = running
+          ? `<span class="preview-overlay"><span class="dot"></span>Live preview</span>`
+          : `<span class="preview-overlay"><span class="dot" style="background:#8a9bb0"></span>${escapeHtml(statusLabel(s.status))}</span>`;
+        const placeholder = running
+          ? `<span>Loading preview…</span>`
+          : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4.5" width="18" height="14" rx="2"/><path d="M3 8.5h18"/></svg><span>${s.status === "error" ? "Preview unavailable" : "Start the sandbox to see a live preview"}</span>`;
+        const disabled = isBusy ? "disabled" : "";
+        const busyText = isBusy ? "Working…" : "";
+        return `
+          <article class="card" data-id="${escapeHtml(s.id)}">
+            <div class="card-head">
+              <div>
+                <div class="card-name">${escapeHtml(s.name)}</div>
+                <div class="card-id">${escapeHtml(s.id)}</div>
+              </div>
+              <span class="badge ${escapeHtml(s.status)}">${escapeHtml(statusLabel(s.status))}</span>
+            </div>
+            <div class="preview" data-preview-click="${escapeHtml(s.id)}" title="${running ? "Open live view" : escapeHtml(statusLabel(s.status))}">
+              ${previewUrl ? `<img src="${previewUrl}" class="loaded" data-preview="${escapeHtml(s.id)}" alt="Live preview of ${escapeHtml(s.name)}">` : `<img data-preview="${escapeHtml(s.id)}" alt=""><div class="preview-placeholder" data-placeholder="${escapeHtml(s.id)}">${placeholder}</div>`}
+              ${overlay}
+            </div>
+            <div class="card-body">
+              <div class="url-line" title="${escapeHtml(s.url || "")}">${escapeHtml(s.url || "")}</div>
+              <div class="meta-row">${meta.map((m) => `<span class="chip">${escapeHtml(m)}</span>`).join("")}</div>
+              ${s.error ? `<div class="error-line">${escapeHtml(s.error)}</div>` : ""}
+              <div class="card-actions">
+                <button class="btn primary small" data-action="live" data-id="${escapeHtml(s.id)}" ${running && !isBusy ? "" : "disabled"}>Live view</button>
+                <button class="btn small" data-action="cdp" data-id="${escapeHtml(s.id)}" ${running && !isBusy ? "" : "disabled"}>CDP URL</button>
+                <button class="btn small" data-action="navigate" data-id="${escapeHtml(s.id)}" ${running && !isBusy ? "" : "disabled"}>Go to…</button>
+                ${running
+                  ? `<button class="btn small" data-action="stop" data-id="${escapeHtml(s.id)}" ${disabled}>Stop</button>`
+                  : `<button class="btn small" data-action="start" data-id="${escapeHtml(s.id)}" ${disabled}>${s.status === "starting" ? "Starting…" : "Start"}</button>`}
+                <button class="btn small" data-action="restart" data-id="${escapeHtml(s.id)}" ${disabled}>Restart</button>
+                <button class="btn small danger" data-action="delete" data-id="${escapeHtml(s.id)}" ${disabled}>Delete</button>
+                ${busyText ? `<span style="font-size:11px;color:var(--faint);align-self:center">${busyText}</span>` : ""}
+              </div>
+            </div>
+          </article>`;
+      }
+
+      function renderSandboxes() {
+        countEl.textContent = String(state.sandboxes.length);
+        if (!state.sandboxes.length) {
+          grid.innerHTML = `<div class="empty"><strong>No sandboxes yet</strong>Create one above to launch a Chromium desktop with a live view and CDP endpoint.</div>`;
+          return;
+        }
+        grid.innerHTML = state.sandboxes.map(cardHtml).join("");
+      }
+
+      function updatePreviewImages(id) {
+        const url = state.previews.get(id);
+        document.querySelectorAll(`img[data-preview="${CSS.escape(id)}"]`).forEach((img) => {
+          if (url) {
+            img.src = url;
+            img.classList.add("loaded");
+            const placeholder = document.querySelector(`[data-placeholder="${CSS.escape(id)}"]`);
+            if (placeholder) placeholder.style.display = "none";
+          }
+        });
+      }
+
+      async function refreshPreviews() {
+        const running = state.sandboxes.filter((s) => s.status === "running");
+        for (const sandbox of running) {
+          if (state.previewInFlight.has(sandbox.id)) continue;
+          state.previewInFlight.add(sandbox.id);
+          try {
+            const response = await fetch(
+              `/api/sandboxes/${encodeURIComponent(sandbox.id)}/browser/screenshot?type=window&format=png&t=${Date.now()}`,
+              { headers: { Authorization: "Bearer " + state.token } }
+            );
+            if (!response.ok) {
+              if (response.status === 401) { showLogin("Your token was rejected or has changed."); return; }
+              continue;
+            }
+            const blob = await response.blob();
+            const old = state.previews.get(sandbox.id);
+            const url = URL.createObjectURL(blob);
+            state.previews.set(sandbox.id, url);
+            if (old) URL.revokeObjectURL(old);
+            updatePreviewImages(sandbox.id);
+          } catch (_) {
+            // Keep the previous preview on transient failures.
+          } finally {
+            state.previewInFlight.delete(sandbox.id);
+          }
+        }
+      }
+
+      async function loadInfo() {
+        const info = await api("/api/info");
+        state.info = info;
+        versionChip.textContent = "v" + info.version;
+        const defs = info.defaults || {};
+        if (defs.url) $("create-url").placeholder = defs.url;
+        if (defs.locale) $("create-locale").placeholder = defs.locale;
+        footerNote.innerHTML = `Runtime image <code>${escapeHtml(info.runtime_image)}</code> · network <code>${escapeHtml(info.runtime_network)}</code> · data <code>${escapeHtml(info.data_dir)}</code><br>Rest API docs: <a href="/docs" target="_blank" rel="noreferrer">/docs</a>`;
+        if (info.docker_available === false) {
+          banner.hidden = false;
+          banner.textContent = "Docker daemon is not reachable from the controller. Mount /var/run/docker.sock and restart the container. " + (info.docker_error || "");
+        } else {
+          banner.hidden = true;
+        }
+      }
+
+      async function loadSandboxes() {
+        const data = await api("/api/sandboxes");
+        const list = Array.isArray(data) ? data : (data.sandboxes || []);
+        const liveIds = new Set(list.map((s) => s.id));
+        for (const id of Array.from(state.previews.keys())) {
+          if (!liveIds.has(id)) clearPreview(id);
+        }
+        state.sandboxes = list;
+        renderSandboxes();
+        refreshPreviews();
+      }
+
+      async function bootstrap() {
+        showApp();
+        try {
+          await loadInfo();
+          await loadSandboxes();
+          startTimers();
+        } catch (error) {
+          if (error.message !== "unauthorized") toast(error.message, "error");
+        }
+      }
+
+      async function withBusy(id, fn) {
+        if (state.busy.has(id)) return;
+        state.busy.add(id);
+        renderSandboxes();
+        try {
+          await fn();
+        } catch (error) {
+          if (error.message !== "unauthorized") toast(error.message, "error");
+        } finally {
+          state.busy.delete(id);
+          try { await loadSandboxes(); } catch (_) {}
+        }
+      }
+
+      async function copyText(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {
+          window.prompt("Copy this URL:", text);
+          return false;
+        }
+      }
+
+      async function openLive(id) {
+        if (state.busy.has(id)) return;
+        const win = window.open("about:blank", "_blank");
+        try {
+          const data = await api(`/api/sandboxes/${encodeURIComponent(id)}/session/ticket`, {
+            method: "POST",
+            body: {},
+          });
+          if (win) {
+            win.location = data.session_url;
+          } else {
+            await copyText(data.session_url);
+            toast("Popup blocked. Session URL copied instead.", "error");
+          }
+        } catch (error) {
+          if (win) win.close();
+          if (error.message !== "unauthorized") toast(error.message, "error");
+        }
+      }
+
+      async function copyCdp(id) {
+        try {
+          const data = await api(`/api/sandboxes/${encodeURIComponent(id)}/cdp/ticket`, {
+            method: "POST",
+            body: {},
+          });
+          const copied = await copyText(data.cdp_url);
+          if (copied) toast("CDP WebSocket URL copied to clipboard.", "success");
+        } catch (error) {
+          if (error.message !== "unauthorized") toast(error.message, "error");
+        }
+      }
+
+      async function navigateSandbox(id) {
+        const sandbox = state.sandboxes.find((s) => s.id === id);
+        const current = (sandbox && sandbox.url) || "https://";
+        const url = window.prompt("Navigate browser to URL:", current);
+        if (!url) return;
+        await withBusy(id, async () => {
+          await api(`/api/sandboxes/${encodeURIComponent(id)}/browser/navigate`, {
+            method: "POST",
+            body: { url },
+          });
+          toast("Navigation requested.", "success");
+        });
+      }
+
+      grid.addEventListener("click", (event) => {
+        const preview = event.target.closest("[data-preview-click]");
+        if (preview && !event.target.closest("button")) {
+          const sandbox = state.sandboxes.find((s) => s.id === preview.dataset.previewClick);
+          if (sandbox && sandbox.status === "running") openLive(sandbox.id);
+          return;
+        }
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
+        const { action, id } = button.dataset;
+        if (action === "live") openLive(id);
+        else if (action === "cdp") copyCdp(id);
+        else if (action === "navigate") navigateSandbox(id);
+        else if (action === "start") {
+          withBusy(id, async () => {
+            await api(`/api/sandboxes/${encodeURIComponent(id)}/start`, { method: "POST" });
+            toast("Sandbox started.", "success");
+          });
+        } else if (action === "stop") {
+          withBusy(id, async () => {
+            await api(`/api/sandboxes/${encodeURIComponent(id)}/stop`, { method: "POST" });
+            clearPreview(id);
+            toast("Sandbox stopped. Its profile and files are preserved.", "success");
+          });
+        } else if (action === "restart") {
+          withBusy(id, async () => {
+            clearPreview(id);
+            await api(`/api/sandboxes/${encodeURIComponent(id)}/restart`, { method: "POST" });
+            toast("Sandbox restarted.", "success");
+          });
+        } else if (action === "delete") {
+          const sandbox = state.sandboxes.find((s) => s.id === id);
+          const label = sandbox ? sandbox.name : id;
+          if (!window.confirm(`Delete sandbox "${label}" including its browser profile and files?`)) return;
+          withBusy(id, async () => {
+            await api(`/api/sandboxes/${encodeURIComponent(id)}`, { method: "DELETE" });
+            clearPreview(id);
+            toast("Sandbox deleted.", "success");
+          });
+        }
+      });
+
+      loginForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const token = loginInput.value.trim();
+        if (!token) return;
+        loginError.textContent = "";
+        const previous = state.token;
+        state.token = token;
+        try {
+          state.token = token;
+          await api("/api/info");
+          localStorage.setItem(TOKEN_KEY, token);
+          loginInput.value = "";
+          await bootstrap();
+        } catch (error) {
+          state.token = previous;
+          if (error.message !== "unauthorized") loginError.textContent = error.message;
+          else loginError.textContent = "Invalid admin token.";
+        }
+      });
+
+      $("logout-btn").addEventListener("click", () => {
+        localStorage.removeItem(TOKEN_KEY);
+        state.token = "";
+        state.sandboxes = [];
+        state.busy.clear();
+        for (const id of Array.from(state.previews.keys())) clearPreview(id);
+        loginOverlay.hidden = false;
+        appEl.hidden = true;
+        loginInput.focus();
+        stopTimers();
+      });
+
+      $("refresh-btn").addEventListener("click", async () => {
+        try {
+          await loadInfo();
+          await loadSandboxes();
+          toast("Refreshed.", "success");
+        } catch (error) {
+          if (error.message !== "unauthorized") toast(error.message, "error");
+        }
+      });
+
+      createForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        createBtn.disabled = true;
+        const original = createBtn.textContent;
+        createBtn.textContent = "Creating…";
+        try {
+          const size = ($("create-size").value || "1440x900").split("x").map(Number);
+          const payload = {};
+          const add = (key, value) => { if (value !== undefined && value !== null && String(value).trim() !== "") payload[key] = String(value).trim(); };
+          add("name", $("create-name").value);
+          add("url", $("create-url").value);
+          add("locale", $("create-locale").value);
+          add("timezone", $("create-timezone").value);
+          add("http_proxy", $("create-http-proxy").value);
+          add("https_proxy", $("create-https-proxy").value);
+          payload.width = size[0];
+          payload.height = size[1];
+          const sandbox = await api("/api/sandboxes", { method: "POST", body: payload });
+          createForm.reset();
+          toast(`Sandbox "${sandbox.name}" is running.`, "success");
+          await loadSandboxes();
+        } catch (error) {
+          if (error.message !== "unauthorized") toast(error.message, "error");
+          try { await loadSandboxes(); } catch (_) {}
+        } finally {
+          createBtn.disabled = false;
+          createBtn.textContent = original;
+        }
+      });
+
+      window.addEventListener("beforeunload", () => {
+        for (const url of state.previews.values()) URL.revokeObjectURL(url);
+      });
+
+      if (state.token) {
+        // Validate the saved token on load.
+        (async () => {
+          try {
+            await api("/api/info");
+            await bootstrap();
+          } catch (error) {
+            if (error.message !== "unauthorized") showLogin(error.message);
+          }
+        })();
+      } else {
+        showLogin();
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export DISPLAY="${BROWSER_DISPLAY:-:99}"
+
+BROWSER_BIN="${BROWSER_BIN:-/usr/bin/chromium}"
+BROWSER_WINDOW_WIDTH="${BROWSER_WINDOW_WIDTH:-1440}"
+BROWSER_WINDOW_HEIGHT="${BROWSER_WINDOW_HEIGHT:-900}"
+BROWSER_LOCALE="${BROWSER_LOCALE:-en-US}"
+BROWSER_USER_DATA_DIR="${BROWSER_USER_DATA_DIR:-/data/sandbox/browser-profile}"
+BROWSER_DEFAULT_URL="${BROWSER_DEFAULT_URL:-about:blank}"
+
+for _ in $(seq 1 100); do
+  if [ -S "/tmp/.X11-unix/X${DISPLAY#:}" ]; then
+    break
+  fi
+  sleep 0.1
+done
+
+mkdir -p "${BROWSER_USER_DATA_DIR}" /tmp/chrome-cache
+rm -f "${BROWSER_USER_DATA_DIR}"/Singleton{Cookie,Lock,Socket} || true
+
+PROXY_FLAGS=()
+if [ -n "${HTTP_PROXY:-}" ] || [ -n "${HTTPS_PROXY:-}" ]; then
+  if [ -n "${HTTP_PROXY:-}" ] && [ -n "${HTTPS_PROXY:-}" ]; then
+    _proxy_server="http=${HTTP_PROXY};https=${HTTPS_PROXY}"
+  elif [ -n "${HTTP_PROXY:-}" ]; then
+    _proxy_server="${HTTP_PROXY}"
+  else
+    _proxy_server="${HTTPS_PROXY}"
+  fi
+  PROXY_FLAGS+=("--proxy-server=${_proxy_server}")
+fi
+if [ -n "${NO_PROXY:-}" ]; then
+  PROXY_FLAGS+=("--proxy-bypass-list=${NO_PROXY}")
+fi
+
+if [ "${BROWSER_GPU:-false}" = "true" ]; then
+  GPU_FLAGS=(
+    "--ignore-gpu-blocklist"
+    "--enable-webgl"
+    "--enable-webgl2"
+    "--use-gl=angle"
+    "--use-angle=swiftshader"
+  )
+else
+  GPU_FLAGS=("--disable-gpu")
+fi
+
+exec "${BROWSER_BIN}" \
+  --lang="${BROWSER_LOCALE}" \
+  --gtk-version=3 \
+  --enable-features=UseOzonePlatform \
+  --ozone-platform=x11 \
+  --display="${DISPLAY}" \
+  --no-sandbox \
+  --no-first-run \
+  --no-default-browser-check \
+  --disable-background-networking \
+  --disable-dev-shm-usage \
+  --disable-sync \
+  --disable-translate \
+  --disable-blink-features=AutomationControlled \
+  --disable-features=TranslateUI,Translate,MediaRouter \
+  --test-type \
+  --hide-crash-restore-bubble \
+  --force-color-profile=srgb \
+  "${GPU_FLAGS[@]}" \
+  "${PROXY_FLAGS[@]+"${PROXY_FLAGS[@]}"}" \
+  --window-position=0,0 \
+  --window-size="${BROWSER_WINDOW_WIDTH},${BROWSER_WINDOW_HEIGHT}" \
+  --start-maximized \
+  --user-data-dir="${BROWSER_USER_DATA_DIR}" \
+  --disk-cache-dir=/tmp/chrome-cache \
+  --remote-debugging-address=127.0.0.1 \
+  --remote-debugging-port=9222 \
+  --remote-allow-origins=* \
+  "${BROWSER_DEFAULT_URL}"
