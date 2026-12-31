@@ -608,7 +608,7 @@
               ${s.error ? `<div class="error-line">${escapeHtml(s.error)}</div>` : ""}
               <div class="card-actions">
                 <button class="btn primary small" data-action="live" data-id="${escapeHtml(s.id)}" ${running && !isBusy ? "" : "disabled"}>Live view</button>
-                <button class="btn small" data-action="cdp" data-id="${escapeHtml(s.id)}" ${running && !isBusy ? "" : "disabled"}>CDP URL</button>
+                <button class="btn small" data-action="cdp" data-id="${escapeHtml(s.id)}" ${running && !isBusy ? "" : "disabled"}>Copy CDP URL</button>
                 <button class="btn small" data-action="navigate" data-id="${escapeHtml(s.id)}" ${running && !isBusy ? "" : "disabled"}>Go to…</button>
                 ${running
                   ? `<button class="btn small" data-action="stop" data-id="${escapeHtml(s.id)}" ${disabled}>Stop</button>`
@@ -724,13 +724,35 @@
       }
 
       async function copyText(text) {
-        try {
-          await navigator.clipboard.writeText(text);
-          return true;
-        } catch (_) {
-          window.prompt("Copy this URL:", text);
-          return false;
+        if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (_) {
+            // Fall through to the legacy copy path (also works on plain HTTP).
+          }
         }
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.top = "-9999px";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        area.setSelectionRange(0, area.value.length);
+        let copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (_) {
+          copied = false;
+        } finally {
+          area.remove();
+        }
+        if (copied) return true;
+        window.prompt("Copy this URL:", text);
+        return false;
       }
 
       async function openLive(id) {

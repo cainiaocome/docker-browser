@@ -44,6 +44,8 @@ def test_admin_inline_javascript_parses():
     scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html)
     inline = [script for script in scripts if script.strip()]
     assert inline, "expected inline admin JavaScript"
+    assert ">Copy CDP URL</button>" in html
+    assert "document.execCommand(\"copy\")" in html
     for index, script in enumerate(inline):
         path = ROOT / "tests" / f".admin-inline-{index}.js"
         path.write_text(script, "utf-8")
