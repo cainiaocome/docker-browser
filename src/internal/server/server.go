@@ -19,12 +19,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cainiaocome/docker-browser/internal/config"
-	"github.com/cainiaocome/docker-browser/internal/manager"
-	"github.com/cainiaocome/docker-browser/internal/runtime"
-	"github.com/cainiaocome/docker-browser/internal/store"
-	"github.com/cainiaocome/docker-browser/internal/tickets"
-	"github.com/cainiaocome/docker-browser/internal/wsproxy"
+	"github.com/cainiaocome/docker-browser/src/internal/config"
+	"github.com/cainiaocome/docker-browser/src/internal/manager"
+	"github.com/cainiaocome/docker-browser/src/internal/runtime"
+	"github.com/cainiaocome/docker-browser/src/internal/store"
+	"github.com/cainiaocome/docker-browser/src/internal/tickets"
+	"github.com/cainiaocome/docker-browser/src/internal/wsproxy"
 	"github.com/gorilla/websocket"
 )
 

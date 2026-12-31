@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cainiaocome/docker-browser/internal/config"
-	"github.com/cainiaocome/docker-browser/internal/dockerclient"
-	"github.com/cainiaocome/docker-browser/internal/store"
+	"github.com/cainiaocome/docker-browser/src/internal/config"
+	"github.com/cainiaocome/docker-browser/src/internal/dockerclient"
+	"github.com/cainiaocome/docker-browser/src/internal/store"
 )
 
 type fakeEngine struct {

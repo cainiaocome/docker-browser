@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/cainiaocome/docker-browser/internal/store"
-	"github.com/cainiaocome/docker-browser/internal/wsproxy"
+	"github.com/cainiaocome/docker-browser/src/internal/store"
+	"github.com/cainiaocome/docker-browser/src/internal/wsproxy"
 	"github.com/gorilla/websocket"
 )
 

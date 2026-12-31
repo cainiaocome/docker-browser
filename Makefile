@@ -60,4 +60,4 @@ test:
 	$(GO) test ./...
 
 test-integration:
-	RUN_INTEGRATION_TESTS=1 $(GO) test -v ./internal/integration
+	RUN_INTEGRATION_TESTS=1 $(GO) test -v ./src/internal/integration

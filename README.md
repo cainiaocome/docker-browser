@@ -277,12 +277,28 @@ Pinned tags (`latest`, `sha-<short>`, semantic version tags from git tags) are p
 
 The controller is a single static Go binary (`CGO_ENABLED=0`, pure Go) with the dashboard embedded; the runtime uses shell scripts and Chromium/Xvfb/noVNC. There is no frontend build step.
 
+```text
+.
+├── src/
+│   ├── cmd/docker-browser/   # controller entrypoint
+│   └── internal/             # config, server, manager, runtime, dockerclient, cdp, wsproxy, store, tickets
+├── scripts/                  # controller/runtime entrypoint and desktop startup scripts
+├── runtime/                  # supervisord, Openbox, and tint2 configuration
+├── docs/                     # API reference
+├── examples/                 # Playwright CDP connection example
+├── Dockerfile
+├── compose.yaml
+├── Makefile
+├── go.mod
+└── .env.example
+```
+
 ```bash
 go test ./...       # Go unit and API tests
 make test           # go vet, bash -n, Go test suite
 make build          # build image locally (multi-stage Go + Debian runtime)
 make up             # pull and start via compose
-go run ./cmd/docker-browser  # run controller on host (needs Docker + BROWSER_DATA_DIR + BROWSER_RUNTIME_IMAGE)
+go run ./src/cmd/docker-browser  # run controller on host (needs Docker + BROWSER_DATA_DIR + BROWSER_RUNTIME_IMAGE)
 ```
 
 ### Tests

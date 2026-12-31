@@ -246,7 +246,7 @@ func TestPathsHelpers(t *testing.T) {
 
 func readRepoFile(t *testing.T, path string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", path))
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", path))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func readRepoFile(t *testing.T, path string) string {
 }
 
 func TestEnvExampleDocumentsAllComposeAndControllerOptions(t *testing.T) {
-	configText := readRepoFile(t, "internal/config/config.go")
+	configText := readRepoFile(t, "src/internal/config/config.go")
 	envExampleText := readRepoFile(t, ".env.example")
 	composeText := readRepoFile(t, "compose.yaml")
 	varPattern := regexp.MustCompile(`BROWSER_[A-Z0-9_]+`)

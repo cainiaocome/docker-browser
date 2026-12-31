@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cainiaocome/docker-browser/internal/config"
-	"github.com/cainiaocome/docker-browser/internal/tickets"
+	"github.com/cainiaocome/docker-browser/src/internal/config"
+	"github.com/cainiaocome/docker-browser/src/internal/tickets"
 	"github.com/gorilla/websocket"
 )
 

@@ -2,17 +2,16 @@
 
 FROM golang:1.24-bookworm AS build
 
-WORKDIR /src
+WORKDIR /workspace
 
 COPY go.mod go.sum ./
 RUN go mod download
 
-COPY cmd ./cmd
-COPY internal ./internal
+COPY src ./src
 
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
       -trimpath -ldflags="-s -w" \
-      -o /out/docker-browser ./cmd/docker-browser
+      -o /out/docker-browser ./src/cmd/docker-browser
 
 FROM debian:bookworm-slim
 

@@ -13,7 +13,7 @@ import (
 
 func repoPath(t *testing.T, parts ...string) string {
 	t.Helper()
-	base, err := filepath.Abs(filepath.Join("..", ".."))
+	base, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestEntrypointRejectsUnknownRole(t *testing.T) {
 }
 
 func TestAdminInlineJavaScriptParses(t *testing.T) {
-	html := readRepo(t, repoPath(t, "internal", "server", "static", "admin", "index.html"))
+	html := readRepo(t, repoPath(t, "src", "internal", "server", "static", "admin", "index.html"))
 	for _, expected := range []string{
 		">Copy CDP URL</button>",
 		`document.execCommand("copy")`,
@@ -119,7 +119,7 @@ func TestDockerfileAndComposeReferenceExpectedAssets(t *testing.T) {
 	dockerfile := readRepo(t, repoPath(t, "Dockerfile"))
 	for _, expected := range []string{
 		"FROM golang:", "CGO_ENABLED=0", "go build", "debian:bookworm-slim",
-		"docker-browser", "COPY scripts ./scripts", "COPY runtime ./runtime",
+		"docker-browser", "COPY src ./src", "COPY scripts ./scripts", "COPY runtime ./runtime",
 		"tint2", "x11-xserver-utils", "EXPOSE 8000",
 		`ENTRYPOINT ["/opt/docker-browser/scripts/entrypoint.sh"]`, `CMD ["controller"]`,
 	} {

@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"unicode/utf8"
 
-	"github.com/cainiaocome/docker-browser/internal/cdp"
-	"github.com/cainiaocome/docker-browser/internal/manager"
+	"github.com/cainiaocome/docker-browser/src/internal/cdp"
+	"github.com/cainiaocome/docker-browser/src/internal/manager"
 )
 
 func runeLen(value string) int {

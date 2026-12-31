@@ -16,9 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cainiaocome/docker-browser/internal/config"
-	"github.com/cainiaocome/docker-browser/internal/runtime"
-	"github.com/cainiaocome/docker-browser/internal/store"
+	"github.com/cainiaocome/docker-browser/src/internal/config"
+	"github.com/cainiaocome/docker-browser/src/internal/runtime"
+	"github.com/cainiaocome/docker-browser/src/internal/store"
 )
 
 var namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)

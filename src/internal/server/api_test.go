@@ -14,10 +14,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cainiaocome/docker-browser/internal/config"
-	"github.com/cainiaocome/docker-browser/internal/runtime"
-	"github.com/cainiaocome/docker-browser/internal/store"
-	"github.com/cainiaocome/docker-browser/internal/tickets"
+	"github.com/cainiaocome/docker-browser/src/internal/config"
+	"github.com/cainiaocome/docker-browser/src/internal/runtime"
+	"github.com/cainiaocome/docker-browser/src/internal/store"
+	"github.com/cainiaocome/docker-browser/src/internal/tickets"
 )
 
 func noRedirect(client *http.Client) *http.Client {

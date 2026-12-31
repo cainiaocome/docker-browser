@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cainiaocome/docker-browser/internal/config"
-	"github.com/cainiaocome/docker-browser/internal/server"
+	"github.com/cainiaocome/docker-browser/src/internal/config"
+	"github.com/cainiaocome/docker-browser/src/internal/server"
 )
 
 func main() {

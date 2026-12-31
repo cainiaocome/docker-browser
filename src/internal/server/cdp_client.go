@@ -3,8 +3,8 @@ package server
 import (
 	"context"
 
-	"github.com/cainiaocome/docker-browser/internal/cdp"
-	"github.com/cainiaocome/docker-browser/internal/store"
+	"github.com/cainiaocome/docker-browser/src/internal/cdp"
+	"github.com/cainiaocome/docker-browser/src/internal/store"
 )
 
 type CDPClient interface {

@@ -12,10 +12,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/cainiaocome/docker-browser/internal/cdp"
-	"github.com/cainiaocome/docker-browser/internal/config"
-	"github.com/cainiaocome/docker-browser/internal/runtime"
-	"github.com/cainiaocome/docker-browser/internal/store"
+	"github.com/cainiaocome/docker-browser/src/internal/cdp"
+	"github.com/cainiaocome/docker-browser/src/internal/config"
+	"github.com/cainiaocome/docker-browser/src/internal/runtime"
+	"github.com/cainiaocome/docker-browser/src/internal/store"
 )
 
 const testAdminToken = "test-admin-token"
