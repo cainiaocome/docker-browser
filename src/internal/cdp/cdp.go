@@ -734,6 +734,29 @@ func ExecuteActions(ctx context.Context, sandbox store.Sandbox, cdpPort int, act
 			continue
 		}
 		executed++
+		actionType := strings.ToLower(action.Type)
+		if index+1 < len(actions) && (actionType == "goto" || actionType == "navigate" || actionType == "reload") {
+			// Reconnect after navigation so the next action starts on the new
+			// document's CDP session rather than the old renderer.
+			_ = conn.Close()
+			nextURL, urlErr := pageWSURLFunc(ctx, sandbox, cdpPort)
+			if urlErr != nil {
+				errs = append(errs, fmt.Sprintf("action %d (%s): reconnect failed: %v", index, action.Type, urlErr))
+				if !continueOnError {
+					break
+				}
+				continue
+			}
+			nextConn, openErr := openConnection(ctx, nextURL)
+			if openErr != nil {
+				errs = append(errs, fmt.Sprintf("action %d (%s): reconnect failed: %v", index, action.Type, openErr))
+				if !continueOnError {
+					break
+				}
+				continue
+			}
+			conn = nextConn
+		}
 	}
 	return ActionsResult{OK: len(errs) == 0, Executed: executed, Errors: errs}, nil
 }

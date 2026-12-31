@@ -582,8 +582,9 @@ func TestExecuteActionsSuccessAndContinueOnError(t *testing.T) {
 	if !result.OK || result.Executed != 2 || len(result.Errors) != 0 {
 		t.Fatalf("result = %+v", result)
 	}
-	if len(connections) != 1 || len(connections[0].calls) != 2 || connections[0].calls[0].method != "Page.navigate" || connections[0].calls[1].method != "Page.reload" {
-		t.Fatalf("calls = %#v", connections[0].calls)
+	if len(connections) != 2 || len(connections[0].calls) != 1 || connections[0].calls[0].method != "Page.navigate" ||
+		len(connections[1].calls) != 1 || connections[1].calls[0].method != "Page.reload" {
+		t.Fatalf("connections = %#v", connections)
 	}
 
 	failing := []Action{
@@ -608,9 +609,11 @@ func TestExecuteActionsSuccessAndContinueOnError(t *testing.T) {
 	if continued.OK || continued.Executed != 2 || len(continued.Errors) != 1 {
 		t.Fatalf("continued = %+v", continued)
 	}
-	lastCalls := connections[len(connections)-1].calls
-	if len(lastCalls) != 2 || lastCalls[0].method != "Page.reload" || lastCalls[1].method != "Input.insertText" {
-		t.Fatalf("continued calls = %#v", lastCalls)
+	reloadCalls := connections[len(connections)-2].calls
+	typeCalls := connections[len(connections)-1].calls
+	if len(reloadCalls) != 1 || reloadCalls[0].method != "Page.reload" ||
+		len(typeCalls) != 1 || typeCalls[0].method != "Input.insertText" {
+		t.Fatalf("continued calls: reload=%#v type=%#v", reloadCalls, typeCalls)
 	}
 }
 
