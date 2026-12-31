@@ -7,6 +7,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # Weekly rebuild so the image picks up the latest Debian Chromium and
+    # security updates from bookworm-security. Runs Monday 03:00 UTC.
+    - cron: "0 3 * * 1"
 
 permissions:
   contents: read
