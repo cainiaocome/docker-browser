@@ -18,5 +18,6 @@ exec x11vnc \
   -nopw \
   -localhost \
   -xkb \
+  -nobell \
   -noxdamage \
   -nowf

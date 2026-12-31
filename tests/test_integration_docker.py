@@ -158,6 +158,7 @@ def test_end_to_end_lifecycle_novnc_and_cdp_websocket():
         expected_path = f"path=session/{sandbox_id}/websockify"
         assert expected_path in location
         assert "path=websockify" not in location
+        assert "bell=off" in location
         html = client.get(location)
         assert html.status_code == 200
         assert "noVNC" in html.text

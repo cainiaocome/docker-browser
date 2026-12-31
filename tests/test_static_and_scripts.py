@@ -90,6 +90,7 @@ def test_novnc_and_vnc_ports_match_controller_defaults():
     assert 'NOVNC_PORT="${NOVNC_PORT:-6080}"' in novnc
     assert 'VNC_PORT="${VNC_PORT:-5900}"' in novnc
     assert 'VNC_PORT="${VNC_PORT:-5900}"' in x11vnc
+    assert "-nobell" in x11vnc
     assert '127.0.0.1:${VNC_PORT}' in novnc
 
 

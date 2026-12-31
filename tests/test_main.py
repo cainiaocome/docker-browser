@@ -582,7 +582,7 @@ def test_session_entry_redirects_with_correct_novnc_websocket_path(app_context):
     assert location == (
         f"/session/{sandbox_id}/vnc.html"
         "?autoconnect=true&resize=scale&reconnect=true&reconnect_delay=1500"
-        f"&path=session/{sandbox_id}/websockify"
+        f"&path=session/{sandbox_id}/websockify&bell=off"
     )
     # Regression guard: noVNC 1.3 prepends a slash to path, so a bare
     # "websockify" would connect to /websockify and fail with 404.
@@ -634,7 +634,7 @@ def test_session_entry_uses_public_url_and_secure_cookie(app_context, monkeypatc
     set_cookie = response.headers["set-cookie"].lower()
     assert "secure" in set_cookie
     assert f"path=/session/{sandbox_id}" in set_cookie
-    assert f"path=session/{sandbox_id}/websockify" in response.headers["location"]
+    assert f"path=session/{sandbox_id}/websockify&bell=off" in response.headers["location"]
 
 
 def test_session_asset_proxy(app_context, monkeypatch: pytest.MonkeyPatch):

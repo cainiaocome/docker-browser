@@ -426,7 +426,7 @@ def _session_entry_response(request: Request, ref: str, ticket: str | None) -> R
     target = (
         f"/session/{sandbox_id}/vnc.html"
         "?autoconnect=true&resize=scale&reconnect=true&reconnect_delay=1500"
-        f"&path=session/{sandbox_id}/websockify"
+        f"&path=session/{sandbox_id}/websockify&bell=off"
     )
     response = RedirectResponse(url=target, status_code=302)
     _set_session_cookie(response, sandbox_id, secure=secure)
