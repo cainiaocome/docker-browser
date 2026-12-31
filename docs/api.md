@@ -2,7 +2,7 @@
 
 Base URL: `http://<host>:8000`
 
-Interactive OpenAPI UI: `/docs` · OpenAPI JSON: `/openapi.json`
+API overview: `/docs` · OpenAPI JSON: `/openapi.json`
 
 ## Authentication
 

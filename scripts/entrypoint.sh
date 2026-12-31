@@ -6,11 +6,7 @@ ROLE="${1:-controller}"
 case "${ROLE}" in
   controller|api)
     cd /opt/docker-browser
-    exec uvicorn app.main:app \
-      --host 0.0.0.0 \
-      --port "${BROWSER_PORT:-8000}" \
-      --proxy-headers \
-      --forwarded-allow-ips="${BROWSER_FORWARDED_ALLOW_IPS:-127.0.0.1}"
+    exec /opt/docker-browser/docker-browser
     ;;
   runtime)
     exec /opt/docker-browser/scripts/runtime.sh

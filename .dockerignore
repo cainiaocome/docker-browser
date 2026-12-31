@@ -5,11 +5,6 @@
 .env.*
 !.env.example
 .git-crypt
-__pycache__
-*.pyc
-*.pyo
-.pytest_cache
-.venv
 tmp
 markdown-for-ai
 claude-code-result
@@ -20,3 +15,7 @@ Makefile
 README.md
 LICENSE
 compose.yaml
+
+coverage.out
+*.test
+docker-browser

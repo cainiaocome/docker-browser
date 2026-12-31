@@ -2,7 +2,7 @@
 
 Self-hosted Chromium sandbox for AI agents. Run a real GUI Chromium browser in Docker on your server, automate it over CDP with Playwright or Puppeteer, and watch or take over the same session from your own browser with noVNC.
 
-One image, one Compose file, no local build required.
+One static Go controller binary and one runtime image, in a single image and Compose file; no local build required.
 
 - **Published image**: `ghcr.io/cainiaocome/docker-browser:latest`
 - **Repository**: <https://github.com/cainiaocome/docker-browser>
@@ -12,13 +12,13 @@ One image, one Compose file, no local build required.
 
 ## Features
 
-- **One-image deployment** — the controller, dashboard, API, and browser runtime all live in the same GHCR image. `docker compose up -d` pulls everything; nothing is built locally.
+- **Single static Go controller** — the dashboard, API, WebSocket proxies, and Docker orchestration are compiled into one static `docker-browser` binary inside the same GHCR image as the browser runtime. `docker compose up -d` pulls everything; nothing is built locally.
 - **Multi-sandbox** — create, start, stop, restart, and delete isolated browser containers from the dashboard or REST API. Each sandbox has its own profile, downloads, uploads, and workspace.
 - **Agent automation** — connect Playwright/Puppeteer over a ticketed CDP WebSocket endpoint, use the built-in browser actions API, or send raw CDP commands.
 - **Live view and human takeover** — open noVNC from the dashboard, log in or solve a challenge manually, then hand control back to your agent. The agent and the human share the same browser.
 - **Lightweight desktop** — Openbox with a minimal `tint2` taskbar and desktop background, so a minimized Chromium window can be restored from the live view.
 - **Persistent workspaces** — browser profiles, cookies, logins, downloads, and files survive stop/start and controller restarts.
-- **Simple auth** — one admin token protects the dashboard and REST API. Short-lived signed tickets protect CDP and live-view links.
+- **Simple auth** — one admin token protects the dashboard and REST API. Signed tickets protect CDP and live-view links.
 - **Self-contained dashboard** — plain HTML/CSS/JS served by the controller; no frontend build step or external CDN.
 - **Editable settings** — tune browser defaults, dark mode, GPU mode, and limits from the dashboard; values are stored in the data volume with read-only deployment info shown alongside.
 
@@ -82,7 +82,7 @@ The controller detects that `/data` is the `docker-browser-data` volume and moun
 ```text
                 +-------------------------------------------------------+
 Browser / API   |  docker-browser controller container                  |
-client  ------> |  FastAPI API · admin dashboard · CDP/noVNC proxy      |
+client  ------> |  Go HTTP API · admin dashboard · CDP/noVNC proxy      |
                 |  /data/sandboxes.json · /data/sandboxes/<id>/...      |
                 +--------------------------+----------------------------+
                                            | Docker socket
@@ -100,6 +100,7 @@ client  ------> |  FastAPI API · admin dashboard · CDP/noVNC proxy      |
 - Data lives in one Docker volume at `/data`:
   ```text
   /data/sandboxes.json
+  /data/settings.json
   /data/sandboxes/<sandbox-id>/
     browser-profile/
     workspace/
@@ -245,7 +246,7 @@ Many runtime-tunable settings can also be edited from the dashboard **Settings**
 | `BROWSER_START_TIMEOUT_SEC` | `45` | How long to wait for a new sandbox's CDP endpoint. |
 | `BROWSER_RECONCILE_INTERVAL_SEC` | `15` | How often the controller reconciles sandboxes with Docker. |
 | `BROWSER_MAX_UPLOAD_BYTES` | `104857600` | Upload size limit (100 MiB). |
-| `BROWSER_FORWARDED_ALLOW_IPS` | `127.0.0.1` (`*` in Compose) | Uvicorn trusted proxy list for `X-Forwarded-*` headers. |
+| `BROWSER_FORWARDED_ALLOW_IPS` | `127.0.0.1` (`*` in Compose) | Controller trusted proxy list for `X-Forwarded-*` headers. |
 | `BROWSER_GPU` | `false` | Set to `true` to enable software WebGL/SwiftShader flags in sandbox Chromium. |
 
 ### Reverse proxy / HTTPS
@@ -274,29 +275,28 @@ Pinned tags (`latest`, `sha-<short>`, semantic version tags from git tags) are p
 
 ## Development
 
-The project uses Python/FastAPI, plain JS, and Docker. There is no frontend build step.
+The controller is a single static Go binary (`CGO_ENABLED=0`, pure Go) with the dashboard embedded; the runtime uses shell scripts and Chromium/Xvfb/noVNC. There is no frontend build step.
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
-make test           # compileall, bash -n, syntax and unit/API tests
-make build          # build image locally
+go test ./...       # Go unit and API tests
+make test           # go vet, bash -n, Go test suite
+make build          # build image locally (multi-stage Go + Debian runtime)
 make up             # pull and start via compose
-BROWSER_ADMIN_TOKEN=... uvicorn app.main:app --port 8000  # run controller on host (needs Docker + BROWSER_DATA_DIR + BROWSER_RUNTIME_IMAGE)
+go run ./cmd/docker-browser  # run controller on host (needs Docker + BROWSER_DATA_DIR + BROWSER_RUNTIME_IMAGE)
 ```
 
 ### Tests
 
-`make test` runs the fast test suite without requiring Docker. It covers configuration parsing, ticket signing/verification, persistent state, sandbox lifecycle/reconciliation, filesystem/path safety, CDP command encoding, WebSocket proxying, REST API routes, noVNC session routing, shell scripts, and admin JavaScript syntax.
+`make test` runs `go vet ./...`, shell syntax checks, and the fast Go test suite without requiring Docker. It covers configuration parsing and persistence, ticket signing/verification, sandbox state, Docker API requests, sandbox lifecycle/reconciliation, filesystem/path safety, CDP command encoding, WebSocket proxying, REST API routes, settings UI/API behavior, noVNC session routing, shell scripts, and admin JavaScript syntax.
 
-The noVNC end-to-end regression test requires a local image:
+The Docker end-to-end regression test requires a local image:
 
 ```bash
 make build
-BROWSER_TEST_IMAGE=ghcr.io/cainiaocome/docker-browser:latest make test-integration
+BROWSER_TEST_IMAGE=docker-browser:e2e-test make test-integration
 ```
 
-CI runs the fast test suite on every push and pull request before publishing multi-tag images to GHCR via [`.github/workflows/publish.yml`](.github/workflows/publish.yml).
+CI sets up Go, runs `go vet`, shell syntax checks, and the Go test suite on every push and pull request before publishing multi-tag images to GHCR via [`.github/workflows/publish.yml`](.github/workflows/publish.yml).
 
 ## Security and limitations
 
