@@ -16,6 +16,7 @@ One image, one Compose file, no local build required.
 - **Multi-sandbox** — create, start, stop, restart, and delete isolated browser containers from the dashboard or REST API. Each sandbox has its own profile, downloads, uploads, and workspace.
 - **Agent automation** — connect Playwright/Puppeteer over a ticketed CDP WebSocket endpoint, use the built-in browser actions API, or send raw CDP commands.
 - **Live view and human takeover** — open noVNC from the dashboard, log in or solve a challenge manually, then hand control back to your agent. The agent and the human share the same browser.
+- **Lightweight desktop** — Openbox with a minimal `tint2` taskbar and desktop background, so a minimized Chromium window can be restored from the live view.
 - **Persistent workspaces** — browser profiles, cookies, logins, downloads, and files survive stop/start and controller restarts.
 - **Simple auth** — one admin token protects the dashboard and REST API. Short-lived signed tickets protect CDP and live-view links.
 - **Self-contained dashboard** — plain HTML/CSS/JS served by the controller; no frontend build step or external CDN.
@@ -53,7 +54,7 @@ make help      # list all targets
 
 Open <http://localhost:8000/admin> and sign in with your `BROWSER_ADMIN_TOKEN` (default: `dev-admin-token`).
 
-Create a sandbox, click **Live view**, and watch Chromium appear in noVNC. Click **CDP URL** to copy the WebSocket endpoint for your agent.
+Create a sandbox, click **Live view**, and watch Chromium appear in noVNC. Click **Copy CDP URL** to copy the WebSocket endpoint for your agent.
 
 ### Docker run (without Compose)
 
@@ -87,13 +88,13 @@ client  ------> |  FastAPI API · admin dashboard · CDP/noVNC proxy      |
                     +----------------------+----------------------+
                     |                                             |
          sandbox container (same image)               sandbox container
-         Xvfb + Openbox + Chromium                    Xvfb + Openbox + Chromium
+         Xvfb + Openbox + tint2 + Chromium            Xvfb + Openbox + tint2 + Chromium
          x11vnc + noVNC · CDP on :9223                ...
          mounts the same /data volume
 ```
 
 - The default role of the image is `controller`. It serves the dashboard/API and creates runtime containers with the same image using the `runtime` role.
-- Each runtime container runs `Xvfb`, `Openbox`, Chromium, `x11vnc`, noVNC/websockify, and a local CDP relay.
+- Each runtime container runs `Xvfb`, `Openbox`, a `tint2` taskbar/panel, Chromium, `x11vnc`, noVNC/websockify, and a local CDP relay.
 - Runtime ports are **not published** on the host. The controller reaches them over the Docker network and proxies CDP and noVNC with signed tickets.
 - Data lives in one Docker volume at `/data`:
   ```text

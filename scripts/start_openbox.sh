@@ -9,4 +9,8 @@ for _ in $(seq 1 100); do
   sleep 0.1
 done
 
+if command -v xsetroot >/dev/null 2>&1; then
+  xsetroot -solid "#0b1220"
+fi
+
 exec openbox --config-file /opt/docker-browser/runtime/openbox-rc.xml

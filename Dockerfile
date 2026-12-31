@@ -31,8 +31,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       scrot \
       socat \
       supervisor \
+      tint2 \
       tzdata \
       websockify \
+      x11-xserver-utils \
       x11vnc \
       xvfb \
     && printf "en_US.UTF-8 UTF-8\nzh_CN.UTF-8 UTF-8\n" > /etc/locale.gen \

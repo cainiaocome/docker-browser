@@ -4,8 +4,10 @@ import asyncio
 import os
 import shutil
 import socket
+import struct
 import subprocess
 import time
+import zlib
 from contextlib import contextmanager
 
 import httpx
@@ -33,6 +35,57 @@ def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return int(sock.getsockname()[1])
+
+
+def png_pixels(content: bytes, points: list[tuple[int, int]]) -> tuple[int, int, dict[tuple[int, int], tuple[int, int, int]]]:
+    assert content[:8] == b"\x89PNG\r\n\x1a\n"
+    pos = 8
+    idat = bytearray()
+    width = height = color_type = 0
+    while pos < len(content):
+        length, chunk_type = struct.unpack(">I4s", content[pos : pos + 8])
+        pos += 8
+        chunk = content[pos : pos + length]
+        pos += length + 4
+        if chunk_type == b"IHDR":
+            width, height, _depth, color_type, _comp, _filt, _interlace = struct.unpack(">IIBBBBB", chunk)
+        elif chunk_type == b"IDAT":
+            idat.extend(chunk)
+        elif chunk_type == b"IEND":
+            break
+    bpp = {2: 3, 6: 4}[color_type]
+    raw = zlib.decompress(bytes(idat))
+    stride = width * bpp
+    wanted = set(points)
+    result: dict[tuple[int, int], tuple[int, int, int]] = {}
+    prev = bytearray(stride)
+    offset = 0
+    for y in range(height):
+        filter_type = raw[offset]
+        offset += 1
+        row = bytearray(raw[offset : offset + stride])
+        offset += stride
+        for x in range(stride):
+            left = row[x - bpp] if x >= bpp else 0
+            up = prev[x]
+            up_left = prev[x - bpp] if x >= bpp else 0
+            if filter_type == 1:
+                row[x] = (row[x] + left) & 0xFF
+            elif filter_type == 2:
+                row[x] = (row[x] + up) & 0xFF
+            elif filter_type == 3:
+                row[x] = (row[x] + ((left + up) // 2)) & 0xFF
+            elif filter_type == 4:
+                p = left + up - up_left
+                pa, pb, pc = abs(p - left), abs(p - up), abs(p - up_left)
+                predictor = left if pa <= pb and pa <= pc else (up if pb <= pc else up_left)
+                row[x] = (row[x] + predictor) & 0xFF
+        for px, py in wanted:
+            if py == y:
+                rgb = tuple(row[px * bpp : px * bpp + 3])
+                result[(px, py)] = rgb  # type: ignore[assignment]
+        prev = row
+    return width, height, result
 
 
 @contextmanager
@@ -132,8 +185,6 @@ def test_end_to_end_lifecycle_novnc_and_cdp_websocket():
         )
         assert screenshot.status_code == 200
         assert screenshot.content.startswith(b"\x89PNG\r\n\x1a\n")
-        import struct
-
         assert struct.unpack(">II", screenshot.content[16:24]) == (1920, 1080)
 
         # Files API round-trip.
@@ -194,21 +245,44 @@ def test_end_to_end_lifecycle_novnc_and_cdp_websocket():
         assert f"/api/sandboxes/{sandbox_id}/cdp/browser?ticket=" in cdp_url
 
         async def check_cdp_ws():
+            import json
             from websockets.asyncio.client import connect
 
             async with connect(cdp_url, open_timeout=10, max_size=32 * 1024 * 1024) as websocket:
-                await websocket.send(
-                    '{"id": 1, "method": "Browser.getVersion", "params": {}}'
-                )
-                deadline = asyncio.get_running_loop().time() + 10
-                while True:
-                    remaining = deadline - asyncio.get_running_loop().time()
-                    assert remaining > 0, "timed out waiting for CDP response"
-                    import json
+                async def call(call_id, method, params=None):
+                    await websocket.send(
+                        json.dumps({"id": call_id, "method": method, "params": params or {}})
+                    )
+                    deadline = asyncio.get_running_loop().time() + 10
+                    while True:
+                        remaining = deadline - asyncio.get_running_loop().time()
+                        assert remaining > 0, f"timed out waiting for {method}"
+                        message = json.loads(await asyncio.wait_for(websocket.recv(), timeout=remaining))
+                        if message.get("id") == call_id:
+                            return message
 
-                    message = json.loads(await asyncio.wait_for(websocket.recv(), timeout=remaining))
-                    if message.get("id") == 1:
-                        assert "product" in message.get("result", {})
-                        return
+                version = await call(1, "Browser.getVersion")
+                assert "product" in version.get("result", {})
+                targets = await call(2, "Target.getTargets")
+                page = next(t for t in targets["result"]["targetInfos"] if t["type"] == "page")
+                window = await call(3, "Browser.getWindowForTarget", {"targetId": page["targetId"]})
+                await call(
+                    4,
+                    "Browser.setWindowBounds",
+                    {"windowId": window["result"]["windowId"], "bounds": {"windowState": "minimized"}},
+                )
 
         asyncio.run(check_cdp_ws())
+
+        # Minimizing Chromium must leave the desktop background and tint2 taskbar,
+        # not the old all-black root window.
+        time.sleep(0.5)
+        minimized = client.get(
+            f"/api/sandboxes/{sandbox_id}/browser/screenshot?type=window&format=png",
+            headers=auth,
+        )
+        assert minimized.status_code == 200
+        width, height, pixels = png_pixels(minimized.content, [(960, 500), (1200, 1060)])
+        assert (width, height) == (1920, 1080)
+        assert pixels[(960, 500)] == (11, 18, 32)
+        assert pixels[(1200, 1060)] == (15, 23, 36)

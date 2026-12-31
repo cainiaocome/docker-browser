@@ -66,6 +66,8 @@ def test_dockerfile_and_compose_reference_expected_assets():
     assert "COPY app ./app" in dockerfile
     assert "COPY scripts ./scripts" in dockerfile
     assert "COPY runtime ./runtime" in dockerfile
+    assert "tint2" in dockerfile
+    assert "x11-xserver-utils" in dockerfile
     assert "EXPOSE 8000" in dockerfile
     assert 'ENTRYPOINT ["/opt/docker-browser/scripts/entrypoint.sh"]' in dockerfile
     assert 'CMD ["controller"]' in dockerfile
@@ -82,7 +84,7 @@ def test_runtime_supervisor_references_existing_scripts():
     referenced = set(re.findall(r"/opt/docker-browser/scripts/([A-Za-z0-9_.-]+)", config))
     for script_name in referenced:
         assert (ROOT / "scripts" / script_name).is_file()
-    for program in ("xvfb", "openbox", "chromium", "socat-cdp", "x11vnc", "novnc"):
+    for program in ("xvfb", "openbox", "tint2", "chromium", "socat-cdp", "x11vnc", "novnc"):
         assert f"[program:{program}]" in config
 
 
@@ -94,6 +96,29 @@ def test_novnc_and_vnc_ports_match_controller_defaults():
     assert 'VNC_PORT="${VNC_PORT:-5900}"' in x11vnc
     assert "-nobell" in x11vnc
     assert '127.0.0.1:${VNC_PORT}' in novnc
+
+
+def test_lightweight_desktop_panel_and_background():
+    tint2 = (ROOT / "runtime" / "tint2rc").read_text("utf-8")
+    assert "panel_items = TC" in tint2
+    assert "panel_position = bottom center horizontal" in tint2
+    assert "taskbar_mode = single_desktop" in tint2
+    assert "mouse_left = toggle_iconify" in tint2
+    assert "panel_shadow" not in tint2
+    assert "wm_strut" not in tint2
+
+    openbox = (ROOT / "scripts" / "start_openbox.sh").read_text("utf-8")
+    assert 'xsetroot -solid "#0b1220"' in openbox
+
+    # The wildcard window rule must not override tint2's dock placement.
+    assert '<application class="*">\n      <decor>no</decor>\n    </application>' in (
+        ROOT / "runtime" / "openbox-rc.xml"
+    ).read_text("utf-8")
+
+    start_tint2 = ROOT / "scripts" / "start_tint2.sh"
+    assert start_tint2.stat().st_mode & 0o111
+    tint2_script = start_tint2.read_text("utf-8")
+    assert "exec tint2 -c /opt/docker-browser/runtime/tint2rc" in tint2_script
 
 
 def test_env_file_is_ignored():
