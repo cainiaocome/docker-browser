@@ -182,7 +182,7 @@ api = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
 def api_info() -> dict[str, Any]:
     docker_ok, docker_error = manager.runtime.available()
     return {
-        "name": "docker-browser",
+        "name": settings.app_name,
         "version": __version__,
         "docker_available": docker_ok,
         "docker_error": docker_error,

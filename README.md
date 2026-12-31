@@ -215,20 +215,22 @@ Browser downloads are saved to `workspace/downloads/`. Files uploaded to `worksp
 
 ## Configuration
 
-Put variables in `.env` next to `compose.yaml`, or pass them with `docker run -e`.
+Put variables in `.env` next to `compose.yaml`, or pass them with `docker run -e`. See [`.env.example`](.env.example) for a copyable file containing every option.
 
 | Variable | Default | Description |
 | --- | --- | --- |
+| `BROWSER_APP_NAME` | `docker-browser` | Service name reported by `/api/info`. |
 | `BROWSER_ADMIN_TOKEN` | `dev-admin-token` | Bearer token for the dashboard and REST API. Change this for any shared or public deployment. |
 | `BROWSER_TICKET_SECRET` | random per startup | HMAC secret for CDP and live-view tickets. Set it to keep links valid across restarts. |
 | `BROWSER_PUBLIC_URL` | derived from request | Public base URL, e.g. `https://browser.example.com`, when behind a reverse proxy or TLS terminator. |
 | `BROWSER_BIND_HOST` | `0.0.0.0` | Host interface for the published controller port (Compose only). Use `127.0.0.1` with an SSH tunnel or local reverse proxy. |
 | `BROWSER_PORT` | `8000` | Host port for the controller (Compose only). |
-| `BROWSER_DATA_VOLUME` | `docker-browser-data` | Docker volume name used for persistent sandbox data. |
-| `BROWSER_IMAGE` | `ghcr.io/cainiaocome/docker-browser:latest` | Image used by Compose for both controller and runtime containers. |
+| `BROWSER_CONTAINER_NAME` | `docker-browser` | Controller container name (Compose only). |
+| `BROWSER_DATA_VOLUME` | `docker-browser-data` | Docker volume name used for persistent sandbox data (Compose only). |
+| `BROWSER_IMAGE` | `ghcr.io/cainiaocome/docker-browser:latest` | Image used by Compose for the controller (Compose only). |
 | `BROWSER_RUNTIME_IMAGE` | controller's image | Image used for sandbox containers. Defaults to the image the controller is running. |
 | `BROWSER_RUNTIME_NETWORK` | detected | Docker network to attach sandbox containers to. Auto-detected from the controller container by default. |
-| `BROWSER_DATA_DIR` | `/data` | Data directory inside the controller (and runtime) containers. |
+| `BROWSER_DATA_DIR` | `/data` | Data directory inside the controller (and runtime) containers. Compose mounts the data volume here. |
 | `BROWSER_DEFAULT_URL` | `https://example.com` | Default starting URL for new sandboxes. |
 | `BROWSER_DEFAULT_WIDTH` / `HEIGHT` | `1440` / `900` | Default desktop size. |
 | `BROWSER_DEFAULT_LOCALE` | `en-US` | Default Chromium locale. |
@@ -236,9 +238,10 @@ Put variables in `.env` next to `compose.yaml`, or pass them with `docker run -e
 | `BROWSER_TICKET_TTL_SEC` | `3600` | Default CDP ticket lifetime. |
 | `BROWSER_SESSION_COOKIE_TTL_SEC` | `43200` | Live-view cookie lifetime (12 hours). |
 | `BROWSER_START_TIMEOUT_SEC` | `45` | How long to wait for a new sandbox's CDP endpoint. |
+| `BROWSER_RECONCILE_INTERVAL_SEC` | `15` | How often the controller reconciles sandboxes with Docker. |
 | `BROWSER_MAX_UPLOAD_BYTES` | `104857600` | Upload size limit (100 MiB). |
 | `BROWSER_FORWARDED_ALLOW_IPS` | `127.0.0.1` (`*` in Compose) | Uvicorn trusted proxy list for `X-Forwarded-*` headers. |
-| `BROWSER_GPU` | `false` | Set to `true` in the runtime to enable software WebGL/SwiftShader flags. |
+| `BROWSER_GPU` | `false` | Set to `true` to enable software WebGL/SwiftShader flags in sandbox Chromium. |
 
 ### Reverse proxy / HTTPS
 
