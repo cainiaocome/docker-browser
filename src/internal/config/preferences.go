@@ -20,6 +20,7 @@ var EditableFields = []string{
 	"default_timezone",
 	"dark_mode",
 	"runtime_gpu",
+	"extension_ids",
 	"ticket_ttl_sec",
 	"session_cookie_ttl_sec",
 	"max_upload_bytes",
@@ -124,6 +125,16 @@ func validateField(key string, raw json.RawMessage) (interface{}, error) {
 			return nil, errors.New("must be a boolean")
 		}
 		return value, nil
+	case "extension_ids":
+		var values []string
+		if err := json.Unmarshal(raw, &values); err != nil || values == nil {
+			return nil, errors.New("must be an array of Chrome Web Store extension IDs")
+		}
+		normalized, err := normalizeExtensionIDs(values)
+		if err != nil {
+			return nil, errors.New("must contain valid 32-character Chrome Web Store extension IDs (letters a-p), up to 50")
+		}
+		return normalized, nil
 	case "ticket_ttl_sec":
 		value, err := parseJSONInt(raw)
 		if err != nil || !inRange(value, 30, 31536000) {
@@ -251,6 +262,10 @@ func ApplyOverrides(settings Settings, overrides map[string]interface{}) Setting
 		case "runtime_gpu":
 			if v, ok := value.(bool); ok {
 				updated.RuntimeGPU = v
+			}
+		case "extension_ids":
+			if v, ok := value.([]string); ok {
+				updated.ExtensionIDs = cloneStrings(v)
 			}
 		case "ticket_ttl_sec":
 			if v, ok := value.(int); ok {

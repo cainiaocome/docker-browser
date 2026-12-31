@@ -415,6 +415,15 @@ func (r *DockerRuntime) GetContainer(containerID *string) *Container {
 	return container
 }
 
+func extensionForcelist(ids []string) []string {
+	const updateURL = "https://clients2.google.com/service/update2/crx"
+	entries := make([]string, 0, len(ids))
+	for _, id := range ids {
+		entries = append(entries, id+";"+updateURL)
+	}
+	return entries
+}
+
 func (r *DockerRuntime) CreateRuntimeContainer(sandbox store.Sandbox, workspacePaths map[string]string) (*Container, error) {
 	settings := r.settings.Get()
 	imageName := r.ResolveImage()
@@ -456,6 +465,13 @@ func (r *DockerRuntime) CreateRuntimeContainer(sandbox store.Sandbox, workspaceP
 	}
 	if settings.RuntimeGPU {
 		env["BROWSER_GPU"] = "true"
+	}
+	if len(settings.ExtensionIDs) > 0 {
+		env["BROWSER_EXTENSION_IDS"] = strings.Join(settings.ExtensionIDs, ",")
+		policy, _ := json.Marshal(map[string]interface{}{
+			"ExtensionInstallForcelist": extensionForcelist(settings.ExtensionIDs),
+		})
+		env["BROWSER_EXTENSION_POLICY_JSON"] = string(policy)
 	}
 	if sandbox.Timezone != nil && *sandbox.Timezone != "" {
 		env["TZ"] = *sandbox.Timezone

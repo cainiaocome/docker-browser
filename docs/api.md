@@ -46,12 +46,13 @@ Editable fields:
 | `default_locale` | 2–32 chars |
 | `default_timezone` | string up to 64 chars; empty string or `null` clears it |
 | `dark_mode` / `runtime_gpu` | boolean |
+| `extension_ids` | array of Chrome Web Store IDs (32 lowercase `a`–`p` chars), maximum 50 |
 | `ticket_ttl_sec` / `session_cookie_ttl_sec` | 30–31536000 seconds |
 | `max_upload_bytes` | 1–107374182400 |
 | `start_timeout_sec` | 1–3600 |
 | `reconcile_interval_sec` | 5–3600 |
 
-Browser defaults apply to newly created sandboxes. Dark mode, GPU, and limits apply to new requests or restarted sandboxes. Deployment-level settings from `.env` (tokens, secrets, ports, image/network, data directory) are not editable here.
+Browser defaults and `extension_ids` apply to newly created sandboxes or restarted sandboxes. Dark mode, GPU, and limits apply to new requests or restarted sandboxes. Deployment-level settings from `.env` (tokens, secrets, ports, image/network, data directory) are not editable here.
 
 ### `POST /api/settings/reset`
 

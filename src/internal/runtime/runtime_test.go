@@ -423,6 +423,9 @@ func TestCreateRuntimeContainerBuildsExpectedConfiguration(t *testing.T) {
 	if _, ok := env["BROWSER_GPU"]; ok {
 		t.Fatal("GPU should not be set by default")
 	}
+	if _, ok := env["BROWSER_EXTENSION_POLICY_JSON"]; ok {
+		t.Fatal("extension policy should not be set by default")
+	}
 	if len(engine.removeCalls) == 0 || engine.removeCalls[0] != "stale" {
 		t.Fatalf("expected stale cleanup, remove calls = %v", engine.removeCalls)
 	}
@@ -482,6 +485,37 @@ func TestCreateRuntimeContainerDefaultsGPUAndProxy(t *testing.T) {
 	}
 	if got := lightEngine.createReqs[0].Env["BROWSER_DARK_MODE"]; got != "false" {
 		t.Fatalf("dark mode env = %q", got)
+	}
+}
+
+func TestCreateRuntimeContainerInjectsExtensionPolicy(t *testing.T) {
+	settings := testSettings(t, nil)
+	settings.DataDir = t.TempDir()
+	settings.ExtensionIDs = []string{"ddkjiahejlhfcafbddmgiahcphecmpfh", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+	engine := &fakeEngine{}
+	rt := newRuntime(settings, engine)
+	rt.selfInspected = true
+	rt.selfContainer = nil
+	paths := map[string]string{"base": filepath.Join(settings.DataDir, "sandboxes", "sb_ext")}
+	if _, err := rt.CreateRuntimeContainer(store.Sandbox{ID: "sb_ext", Width: 1280, Height: 720}, paths); err != nil {
+		t.Fatal(err)
+	}
+	env := engine.createReqs[0].Env
+	if env["BROWSER_EXTENSION_IDS"] != "ddkjiahejlhfcafbddmgiahcphecmpfh,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
+		t.Fatalf("extension ids env = %q", env["BROWSER_EXTENSION_IDS"])
+	}
+	var policy struct {
+		ExtensionInstallForcelist []string `json:"ExtensionInstallForcelist"`
+	}
+	if err := json.Unmarshal([]byte(env["BROWSER_EXTENSION_POLICY_JSON"]), &policy); err != nil {
+		t.Fatalf("policy json %q: %v", env["BROWSER_EXTENSION_POLICY_JSON"], err)
+	}
+	want := []string{
+		"ddkjiahejlhfcafbddmgiahcphecmpfh;https://clients2.google.com/service/update2/crx",
+		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;https://clients2.google.com/service/update2/crx",
+	}
+	if len(policy.ExtensionInstallForcelist) != len(want) || policy.ExtensionInstallForcelist[0] != want[0] || policy.ExtensionInstallForcelist[1] != want[1] {
+		t.Fatalf("policy = %+v", policy)
 	}
 }
 

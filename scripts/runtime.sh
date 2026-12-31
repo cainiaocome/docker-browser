@@ -23,6 +23,16 @@ mkdir -p \
   /run/docker-browser \
   /tmp/chrome-cache
 
+# Enterprise policy: force-install Chrome Web Store extensions configured by the
+# controller. Chromium reads managed policies from this directory at startup.
+POLICY_FILE="/etc/chromium/policies/managed/docker-browser.json"
+if [ -n "${BROWSER_EXTENSION_POLICY_JSON:-}" ]; then
+  mkdir -p "$(dirname "${POLICY_FILE}")"
+  printf '%s\n' "${BROWSER_EXTENSION_POLICY_JSON}" > "${POLICY_FILE}"
+else
+  rm -f "${POLICY_FILE}"
+fi
+
 # Remove stale singleton files left by an unclean shutdown.
 rm -f \
   "${BROWSER_USER_DATA_DIR}/SingletonCookie" \

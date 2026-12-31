@@ -81,6 +81,8 @@ func TestAdminInlineJavaScriptParses(t *testing.T) {
 		`id="set-dark-mode"`,
 		`id="set-gpu"`,
 		`id="set-ticket-ttl"`,
+		`id="set-extension-ids"`,
+		`extension_ids`,
 		`/api/settings`,
 		"Reset to .env defaults",
 	} {
@@ -184,6 +186,30 @@ func TestChromiumDarkModeDefaultAndOverrideAreSupported(t *testing.T) {
 	}
 	if !strings.Contains(runtimeScript, `BROWSER_DARK_MODE="${BROWSER_DARK_MODE:-true}"`) {
 		t.Error("runtime.sh missing dark mode default")
+	}
+}
+
+func TestChromiumExtensionPolicyConfiguration(t *testing.T) {
+	runtimeScript := readRepo(t, repoPath(t, "scripts", "runtime.sh"))
+	for _, expected := range []string{
+		`BROWSER_EXTENSION_POLICY_JSON`, "/etc/chromium/policies/managed/docker-browser.json",
+	} {
+		if !strings.Contains(runtimeScript, expected) {
+			t.Errorf("runtime.sh missing %q", expected)
+		}
+	}
+	chromium := readRepo(t, repoPath(t, "scripts", "start_chromium.sh"))
+	for _, expected := range []string{
+		`if [ -z "${BROWSER_EXTENSION_POLICY_JSON:-}" ]`, `NETWORK_FLAGS+=("--disable-background-networking")`,
+		`"${NETWORK_FLAGS[@]+"${NETWORK_FLAGS[@]}"}"`,
+	} {
+		if !strings.Contains(chromium, expected) {
+			t.Errorf("start_chromium.sh missing %q", expected)
+		}
+	}
+	compose := readRepo(t, repoPath(t, "compose.yaml"))
+	if !strings.Contains(compose, "BROWSER_EXTENSION_IDS:") {
+		t.Error("compose missing BROWSER_EXTENSION_IDS")
 	}
 }
 

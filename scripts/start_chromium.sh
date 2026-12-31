@@ -44,6 +44,13 @@ case "${BROWSER_DARK_MODE,,}" in
     ;;
 esac
 
+NETWORK_FLAGS=()
+if [ -z "${BROWSER_EXTENSION_POLICY_JSON:-}" ]; then
+  # Extension updates/force-installs require background networking; keep it
+  # disabled for normal sandboxes without managed extensions.
+  NETWORK_FLAGS+=("--disable-background-networking")
+fi
+
 if [ "${BROWSER_GPU:-false}" = "true" ]; then
   GPU_FLAGS=(
     "--ignore-gpu-blocklist"
@@ -65,7 +72,7 @@ exec "${BROWSER_BIN}" \
   --no-sandbox \
   --no-first-run \
   --no-default-browser-check \
-  --disable-background-networking \
+  "${NETWORK_FLAGS[@]+"${NETWORK_FLAGS[@]}"}" \
   --disable-dev-shm-usage \
   --disable-sync \
   --disable-translate \

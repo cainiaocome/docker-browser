@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,6 +35,7 @@ type Settings struct {
 	ReconcileIntervalSec    int
 	RuntimeGPU              bool
 	DarkMode                bool
+	ExtensionIDs            []string
 	CDPPort                 int
 	SessionPort             int
 	VNCPort                 int
@@ -89,6 +91,61 @@ func envBool(name string, def bool) bool {
 
 func envTrimmed(name string) string {
 	return strings.TrimSpace(os.Getenv(name))
+}
+
+var extensionIDPattern = regexp.MustCompile(`^[a-p]{32}$`)
+
+// ParseExtensionIDs parses comma- or whitespace-separated Chrome Web Store
+// extension IDs. Invalid environment entries are ignored so a typo does not
+// prevent the controller from starting.
+func ParseExtensionIDs(raw string) []string {
+	parsed, err := normalizeExtensionIDs([]string{raw})
+	if err == nil {
+		return parsed
+	}
+	result := make([]string, 0)
+	seen := map[string]bool{}
+	for _, token := range splitExtensionTokens(raw) {
+		if extensionIDPattern.MatchString(token) && !seen[token] {
+			result = append(result, token)
+			seen[token] = true
+		}
+	}
+	return result
+}
+
+func splitExtensionTokens(raw string) []string {
+	return strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ';' || r == '\n' || r == '\r' || r == '\t' || r == ' '
+	})
+}
+
+func normalizeExtensionIDs(values []string) ([]string, error) {
+	result := make([]string, 0)
+	seen := map[string]bool{}
+	for _, value := range values {
+		for _, token := range splitExtensionTokens(value) {
+			token = strings.ToLower(strings.TrimSpace(token))
+			if !extensionIDPattern.MatchString(token) {
+				return nil, fmt.Errorf("invalid extension id %q", token)
+			}
+			if !seen[token] {
+				result = append(result, token)
+				seen[token] = true
+			}
+		}
+	}
+	if len(result) > 50 {
+		return nil, fmt.Errorf("too many extensions (maximum 50)")
+	}
+	return result, nil
+}
+
+func cloneStrings(values []string) []string {
+	if len(values) == 0 {
+		return []string{}
+	}
+	return append([]string(nil), values...)
 }
 
 func optionalString(value string) *string {
@@ -192,6 +249,7 @@ func Load() (Settings, error) {
 		ReconcileIntervalSec:    envInt("BROWSER_RECONCILE_INTERVAL_SEC", 15),
 		RuntimeGPU:              envBool("BROWSER_GPU", false),
 		DarkMode:                envBool("BROWSER_DARK_MODE", true),
+		ExtensionIDs:            ParseExtensionIDs(os.Getenv("BROWSER_EXTENSION_IDS")),
 		CDPPort:                 9223,
 		SessionPort:             6080,
 		VNCPort:                 5900,

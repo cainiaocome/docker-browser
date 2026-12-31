@@ -525,6 +525,10 @@
               <label for="set-timezone">Default timezone</label>
               <input id="set-timezone" type="text" placeholder="System default">
             </div>
+            <div class="field span-2">
+              <label for="set-extension-ids">Force-installed extensions (Chrome Web Store IDs)</label>
+              <input id="set-extension-ids" type="text" placeholder="ddkjiahejlhfcafbddmgiahcphecmpfh">
+            </div>
           </div>
           <div class="check-list">
             <label class="check-label"><input id="set-dark-mode" type="checkbox"> Dark mode: dark Chromium UI and automatic dark rendering for sites without a dark theme</label>
@@ -565,7 +569,7 @@
           <button id="settings-reset" class="btn" type="button">Reset to .env defaults</button>
           <button id="settings-cancel" class="btn" type="button">Cancel</button>
         </div>
-        <p class="settings-note">Browser defaults apply to newly created sandboxes. Dark mode, GPU, limits, and ticket lifetimes also apply to new requests or restarted sandboxes. Changes are stored in <code>settings.json</code> inside the data directory.</p>
+        <p class="settings-note">Browser defaults and extensions apply to newly created sandboxes; dark mode, GPU, limits, and ticket lifetimes also apply to new requests or restarted sandboxes. Extensions are installed via Chromium managed policy and need Chrome Web Store access. Changes are stored in <code>settings.json</code> inside the data directory.</p>
       </form>
     </div>
   </div>
@@ -818,6 +822,7 @@
         $("set-height").value = settings.default_height || 1080;
         $("set-locale").value = settings.default_locale || "en-US";
         $("set-timezone").value = settings.default_timezone || "";
+        $("set-extension-ids").value = (settings.extension_ids || []).join(", ");
         $("set-dark-mode").checked = settings.dark_mode !== false;
         $("set-gpu").checked = Boolean(settings.runtime_gpu);
         $("set-ticket-ttl").value = settings.ticket_ttl_sec ?? 31536000;
@@ -1099,6 +1104,7 @@
             default_timezone: $("set-timezone").value.trim(),
             dark_mode: $("set-dark-mode").checked,
             runtime_gpu: $("set-gpu").checked,
+            extension_ids: $("set-extension-ids").value.split(/[\s,]+/).map((value) => value.trim()).filter(Boolean),
             ticket_ttl_sec: Number($("set-ticket-ttl").value),
             session_cookie_ttl_sec: Number($("set-session-ttl").value),
             max_upload_bytes: Number($("set-max-upload").value),

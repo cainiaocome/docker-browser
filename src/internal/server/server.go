@@ -241,6 +241,13 @@ func (s *Server) wsBaseURL(r *http.Request) string {
 	return base
 }
 
+func nonNilStrings(values []string) []string {
+	if len(values) == 0 {
+		return []string{}
+	}
+	return append([]string(nil), values...)
+}
+
 func (s *Server) settingsPayload() map[string]interface{} {
 	settings := s.holder.Get()
 	return map[string]interface{}{
@@ -252,6 +259,7 @@ func (s *Server) settingsPayload() map[string]interface{} {
 		"default_timezone":           settings.DefaultTimezone,
 		"dark_mode":                  settings.DarkMode,
 		"runtime_gpu":                settings.RuntimeGPU,
+		"extension_ids":              nonNilStrings(settings.ExtensionIDs),
 		"ticket_ttl_sec":             settings.TicketTTLSec,
 		"session_cookie_ttl_sec":     settings.SessionCookieTTLSec,
 		"max_upload_bytes":           settings.MaxUploadBytes,
@@ -276,6 +284,7 @@ func editableValues(settings config.Settings) map[string]interface{} {
 		"default_timezone":       nil,
 		"dark_mode":              settings.DarkMode,
 		"runtime_gpu":            settings.RuntimeGPU,
+		"extension_ids":          nonNilStrings(settings.ExtensionIDs),
 		"ticket_ttl_sec":         settings.TicketTTLSec,
 		"session_cookie_ttl_sec": settings.SessionCookieTTLSec,
 		"max_upload_bytes":       settings.MaxUploadBytes,

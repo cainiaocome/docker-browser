@@ -222,6 +222,8 @@ Put variables in `.env` next to `compose.yaml`, or pass them with `docker run -e
 
 Many runtime-tunable settings can also be edited from the dashboard **Settings** panel (or `GET`/`PATCH /api/settings` and `POST /api/settings/reset`). Saved overrides live in `settings.json` inside the data volume, take precedence over `.env` defaults, and apply immediately without a restart. Deployment-level settings (admin token, ticket secret, image/network, ports, data directory) remain environment-only and are shown read-only in the panel.
 
+Extensions can be force-installed through Chromium's managed policy mechanism without any Google enterprise account or domain: set `BROWSER_EXTENSION_IDS` (or the **Extensions** field in Settings) to comma-separated Chrome Web Store extension IDs. The controller generates an `ExtensionInstallForcelist` policy at runtime in each sandbox container, Chromium downloads/updates the extensions from the Chrome Web Store, and has background networking enabled for extension installs. For example, uBlock Origin Lite is `ddkjiahejlhfcafbddmgiahcphecmpfh`. Extension changes apply to newly created or restarted sandboxes, and the extension files/settings live in the sandbox browser profile.
+
 | Variable | Default | Description |
 | --- | --- | --- |
 | `BROWSER_APP_NAME` | `docker-browser` | Service name reported by `/api/info`. |
@@ -248,6 +250,7 @@ Many runtime-tunable settings can also be edited from the dashboard **Settings**
 | `BROWSER_MAX_UPLOAD_BYTES` | `104857600` | Upload size limit (100 MiB). |
 | `BROWSER_FORWARDED_ALLOW_IPS` | `127.0.0.1` (`*` in Compose) | Controller trusted proxy list for `X-Forwarded-*` headers. |
 | `BROWSER_GPU` | `false` | Set to `true` to enable software WebGL/SwiftShader flags in sandbox Chromium. |
+| `BROWSER_EXTENSION_IDS` | unset | Comma-separated Chrome Web Store extension IDs to force-install via Chromium managed policy (for example `ddkjiahejlhfcafbddmgiahcphecmpfh` for uBlock Origin Lite). New/restarted sandboxes need Web Store access. |
 
 ### Reverse proxy / HTTPS
 

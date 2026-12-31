@@ -786,6 +786,9 @@ func TestSettingsEndpointsPersistenceAndReset(t *testing.T) {
 	if current.Settings["default_width"].(float64) != 1920 || current.Settings["dark_mode"] != true {
 		t.Fatalf("settings = %v", current.Settings)
 	}
+	if extensions, ok := current.Settings["extension_ids"].([]interface{}); !ok || len(extensions) != 0 {
+		t.Fatalf("default extension_ids = %#v", current.Settings["extension_ids"])
+	}
 	for _, secretKey := range []string{"admin_token", "ticket_secret"} {
 		if _, ok := current.Settings[secretKey]; ok {
 			t.Fatalf("secret leaked: %s", secretKey)
@@ -797,7 +800,7 @@ func TestSettingsEndpointsPersistenceAndReset(t *testing.T) {
 	update := map[string]interface{}{
 		"default_url": "https://dark.example", "default_width": 1600, "default_height": 900,
 		"default_locale": "fr-FR", "default_timezone": " Europe/Paris ", "dark_mode": false,
-		"runtime_gpu": true, "ticket_ttl_sec": 7200, "session_cookie_ttl_sec": 600,
+		"runtime_gpu": true, "extension_ids": []string{"DDKJIAHEJLHFCAFBDDMGIAHCPHECMPFH", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "ticket_ttl_sec": 7200, "session_cookie_ttl_sec": 600,
 		"max_upload_bytes": 2048, "start_timeout_sec": 12, "reconcile_interval_sec": 30,
 	}
 	resp, data = requestJSON(t, stack.client, http.MethodPatch, stack.http.URL+"/api/settings", authHeaders, update)
@@ -808,6 +811,10 @@ func TestSettingsEndpointsPersistenceAndReset(t *testing.T) {
 	if current.Settings["default_url"] != "https://dark.example" || current.Settings["default_timezone"] != "Europe/Paris" ||
 		current.Settings["dark_mode"] != false || current.Settings["runtime_gpu"] != true || current.Settings["max_upload_bytes"].(float64) != 2048 {
 		t.Fatalf("updated settings = %v", current.Settings)
+	}
+	extensions, ok := current.Settings["extension_ids"].([]interface{})
+	if !ok || len(extensions) != 2 || extensions[0] != "ddkjiahejlhfcafbddmgiahcphecmpfh" || extensions[1] != "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
+		t.Fatalf("updated extensions = %#v", current.Settings["extension_ids"])
 	}
 	if stack.server.Settings().DefaultWidth != 1600 || stack.server.Manager().Settings().MaxUploadBytes != 2048 {
 		t.Fatalf("holder not updated: %+v", stack.server.Settings())
@@ -861,6 +868,9 @@ func TestSettingsEndpointsPersistenceAndReset(t *testing.T) {
 	if current.Settings["default_url"] != stack.settings.DefaultURL || current.Settings["default_width"].(float64) != 1920 || current.Settings["dark_mode"] != true {
 		t.Fatalf("restored settings = %v", current.Settings)
 	}
+	if extensions, ok := current.Settings["extension_ids"].([]interface{}); !ok || len(extensions) != 0 {
+		t.Fatalf("restored extension_ids = %#v", current.Settings["extension_ids"])
+	}
 	if stack.server.Settings().DataDir != stack.settings.DataDir {
 		t.Fatalf("data dir changed on reset")
 	}
@@ -889,6 +899,7 @@ func TestSettingsPartialUpdateAndValidation(t *testing.T) {
 		{"default_width": 319}, {"default_height": 2400}, {"default_locale": "x"},
 		{"default_url": "   "}, {"max_upload_bytes": 0}, {"unknown_field": true},
 		{"default_url": nil}, {"ticket_ttl_sec": 29}, {"dark_mode": nil},
+		{"extension_ids": nil}, {"extension_ids": "ddkjiahejlhfcafbddmgiahcphecmpfh"}, {"extension_ids": []string{"bad-id"}},
 	}
 	for _, bad := range badPayloads {
 		resp, _ := requestJSON(t, stack.client, http.MethodPatch, stack.http.URL+"/api/settings", authHeaders, bad)
@@ -905,6 +916,7 @@ func TestStartupAppliesPersistedOverridesAndWarns(t *testing.T) {
 		"version": 1,
 		"settings": map[string]interface{}{
 			"default_url": "https://startup.example", "default_width": 1440, "default_height": 900, "dark_mode": false,
+			"extension_ids": []string{"ddkjiahejlhfcafbddmgiahcphecmpfh"},
 		},
 	})
 	if err := os.WriteFile(path, data, 0o600); err != nil {
@@ -912,7 +924,8 @@ func TestStartupAppliesPersistedOverridesAndWarns(t *testing.T) {
 	}
 	app := New(settings, Options{Runtime: newFakeRuntime(settings), CDP: &fakeCDP{}})
 	effective := app.Settings()
-	if effective.DefaultURL != "https://startup.example" || effective.DefaultWidth != 1440 || effective.DarkMode {
+	if effective.DefaultURL != "https://startup.example" || effective.DefaultWidth != 1440 || effective.DarkMode ||
+		len(effective.ExtensionIDs) != 1 || effective.ExtensionIDs[0] != "ddkjiahejlhfcafbddmgiahcphecmpfh" {
 		t.Fatalf("effective settings = %+v", effective)
 	}
 

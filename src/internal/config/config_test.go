@@ -62,7 +62,7 @@ func TestDefaultsWithoutEnvironment(t *testing.T) {
 	if settings.StartTimeoutSec != 45 || settings.ReconcileIntervalSec != 15 {
 		t.Fatalf("unexpected defaults: %+v", settings)
 	}
-	if settings.RuntimeGPU || !settings.DarkMode {
+	if settings.RuntimeGPU || !settings.DarkMode || len(settings.ExtensionIDs) != 0 {
 		t.Fatalf("unexpected bool defaults: %+v", settings)
 	}
 	if settings.CDPPort != 9223 || settings.SessionPort != 6080 || settings.VNCPort != 5900 || settings.Display != ":99" {
@@ -94,6 +94,7 @@ func TestExplicitEnvironmentValues(t *testing.T) {
 		"BROWSER_RECONCILE_INTERVAL_SEC": "30",
 		"BROWSER_GPU":                    "true",
 		"BROWSER_DARK_MODE":              "false",
+		"BROWSER_EXTENSION_IDS":          "ddkjiahejlhfcafbddmgiahcphecmpfh, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, ddkjiahejlhfcafbddmgiahcphecmpfh",
 	}
 	for key, value := range values {
 		setCleanEnv(t, key, value)
@@ -128,6 +129,22 @@ func TestExplicitEnvironmentValues(t *testing.T) {
 	}
 	if !settings.RuntimeGPU || settings.DarkMode {
 		t.Fatalf("unexpected bools: %+v", settings)
+	}
+	if len(settings.ExtensionIDs) != 2 || settings.ExtensionIDs[0] != "ddkjiahejlhfcafbddmgiahcphecmpfh" || settings.ExtensionIDs[1] != "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
+		t.Fatalf("extension ids = %v", settings.ExtensionIDs)
+	}
+}
+
+func TestExtensionIDParsing(t *testing.T) {
+	valid := "ddkjiahejlhfcafbddmgiahcphecmpfh"
+	if got := ParseExtensionIDs("  " + strings.ToUpper(valid) + ",\n" + valid + " "); len(got) != 1 || got[0] != valid {
+		t.Fatalf("parsed = %v", got)
+	}
+	if got := ParseExtensionIDs("not-an-id, " + valid); len(got) != 1 || got[0] != valid {
+		t.Fatalf("invalid entries should be ignored: %v", got)
+	}
+	if got := ParseExtensionIDs(""); len(got) != 0 {
+		t.Fatalf("empty = %v", got)
 	}
 }
 
@@ -434,6 +451,10 @@ func TestValidateOverridesErrors(t *testing.T) {
 		`{"reconcile_interval_sec": 4}`,
 		`{"start_timeout_sec": 0}`,
 		`{"default_width": "wide"}`,
+		`{"extension_ids": null}`,
+		`{"extension_ids": "ddkjiahejlhfcafbddmgiahcphecmpfh"}`,
+		`{"extension_ids": ["bad-id"]}`,
+		`{"extension_ids": ["ddkjiahejlhfcafbddmgiahcphecmpfh", "bad-id"]}`,
 	}
 	for _, raw := range bad {
 		var values map[string]json.RawMessage
@@ -452,5 +473,21 @@ func TestValidateOverridesErrors(t *testing.T) {
 	}
 	if value, ok := validated["default_timezone"]; !ok || value != nil {
 		t.Fatalf("blank timezone = %#v", validated)
+	}
+	var extensionRaw map[string]json.RawMessage
+	_ = json.Unmarshal([]byte(`{"extension_ids": ["DDKJIAHEJLH FCAFBDDMGIAHCPHECMPFH", "ddkjiahejlhfcafbddmgiahcphecmpfh", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`), &extensionRaw)
+	// Whitespace inside an ID is split as a separator; invalid fragments are rejected.
+	if _, err := ValidateOverrides(extensionRaw); err == nil {
+		t.Fatal("expected malformed extension id to fail")
+	}
+	var validExtensions map[string]json.RawMessage
+	_ = json.Unmarshal([]byte(`{"extension_ids": ["DDKJIAHEJLHFCAFBDDMGIAHCPHECMPFH", "ddkjiahejlhfcafbddmgiahcphecmpfh", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`), &validExtensions)
+	validated, err = ValidateOverrides(validExtensions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	extensions, ok := validated["extension_ids"].([]string)
+	if !ok || len(extensions) != 2 || extensions[0] != "ddkjiahejlhfcafbddmgiahcphecmpfh" || extensions[1] != "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
+		t.Fatalf("validated extensions = %#v", validated)
 	}
 }
