@@ -789,6 +789,9 @@ func TestSettingsEndpointsPersistenceAndReset(t *testing.T) {
 	if extensions, ok := current.Settings["extension_ids"].([]interface{}); !ok || len(extensions) != 0 {
 		t.Fatalf("default extension_ids = %#v", current.Settings["extension_ids"])
 	}
+	if current.Settings["public_url"] != nil {
+		t.Fatalf("default public_url = %#v", current.Settings["public_url"])
+	}
 	for _, secretKey := range []string{"admin_token", "ticket_secret"} {
 		if _, ok := current.Settings[secretKey]; ok {
 			t.Fatalf("secret leaked: %s", secretKey)
@@ -798,6 +801,7 @@ func TestSettingsEndpointsPersistenceAndReset(t *testing.T) {
 		t.Fatalf("flags = %v", current.Settings)
 	}
 	update := map[string]interface{}{
+		"public_url":  " https://public.example.com/ ",
 		"default_url": "https://dark.example", "default_width": 1600, "default_height": 900,
 		"default_locale": "fr-FR", "default_timezone": " Europe/Paris ", "dark_mode": false,
 		"runtime_gpu": true, "extension_ids": []string{"DDKJIAHEJLHFCAFBDDMGIAHCPHECMPFH", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "ticket_ttl_sec": 7200, "session_cookie_ttl_sec": 600,
@@ -816,8 +820,13 @@ func TestSettingsEndpointsPersistenceAndReset(t *testing.T) {
 	if !ok || len(extensions) != 2 || extensions[0] != "ddkjiahejlhfcafbddmgiahcphecmpfh" || extensions[1] != "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
 		t.Fatalf("updated extensions = %#v", current.Settings["extension_ids"])
 	}
-	if stack.server.Settings().DefaultWidth != 1600 || stack.server.Manager().Settings().MaxUploadBytes != 2048 {
-		t.Fatalf("holder not updated: %+v", stack.server.Settings())
+	if current.Settings["public_url"] != "https://public.example.com" {
+		t.Fatalf("updated public_url = %#v", current.Settings["public_url"])
+	}
+	effectiveSettings := stack.server.Settings()
+	if effectiveSettings.DefaultWidth != 1600 || stack.server.Manager().Settings().MaxUploadBytes != 2048 ||
+		effectiveSettings.PublicURL == nil || *effectiveSettings.PublicURL != "https://public.example.com" {
+		t.Fatalf("holder not updated: %+v", effectiveSettings)
 	}
 	settingsFile := stack.settings.DataDir + "/settings.json"
 	fileData, err := os.ReadFile(settingsFile)
@@ -827,7 +836,8 @@ func TestSettingsEndpointsPersistenceAndReset(t *testing.T) {
 	var stored map[string]interface{}
 	decodeBody(t, fileData, &stored)
 	storedSettings := stored["settings"].(map[string]interface{})
-	if stored["version"].(float64) != 1 || storedSettings["default_url"] != "https://dark.example" || storedSettings["default_timezone"] != "Europe/Paris" {
+	if stored["version"].(float64) != 1 || storedSettings["default_url"] != "https://dark.example" || storedSettings["default_timezone"] != "Europe/Paris" ||
+		storedSettings["public_url"] != "https://public.example.com" {
 		t.Fatalf("stored = %v", stored)
 	}
 	created := createSandboxHTTP(t, stack, map[string]interface{}{"name": "configured"})
@@ -845,6 +855,9 @@ func TestSettingsEndpointsPersistenceAndReset(t *testing.T) {
 	delta := payload["exp"].(int64) - payload["iat"].(int64)
 	if delta < 7190 || delta > 7200 {
 		t.Fatalf("ticket ttl delta = %d", delta)
+	}
+	if !strings.HasPrefix(ticketPayload["cdp_url"].(string), "wss://public.example.com/api/sandboxes/"+created.ID+"/cdp/browser?ticket=") {
+		t.Fatalf("cdp_url = %v", ticketPayload["cdp_url"])
 	}
 	resp, _ = requestBytes(t, stack.client, http.MethodPut, stack.http.URL+"/api/sandboxes/"+created.ID+"/files/uploads/ok.txt", authHeaders, bytes.Repeat([]byte("x"), 100))
 	if resp.StatusCode != 200 {
@@ -870,6 +883,9 @@ func TestSettingsEndpointsPersistenceAndReset(t *testing.T) {
 	}
 	if extensions, ok := current.Settings["extension_ids"].([]interface{}); !ok || len(extensions) != 0 {
 		t.Fatalf("restored extension_ids = %#v", current.Settings["extension_ids"])
+	}
+	if current.Settings["public_url"] != nil {
+		t.Fatalf("restored public_url = %#v", current.Settings["public_url"])
 	}
 	if stack.server.Settings().DataDir != stack.settings.DataDir {
 		t.Fatalf("data dir changed on reset")
@@ -900,12 +916,33 @@ func TestSettingsPartialUpdateAndValidation(t *testing.T) {
 		{"default_url": "   "}, {"max_upload_bytes": 0}, {"unknown_field": true},
 		{"default_url": nil}, {"ticket_ttl_sec": 29}, {"dark_mode": nil},
 		{"extension_ids": nil}, {"extension_ids": "ddkjiahejlhfcafbddmgiahcphecmpfh"}, {"extension_ids": []string{"bad-id"}},
+		{"public_url": 123}, {"public_url": "ftp://browser.example.com"}, {"public_url": "not a url"},
 	}
 	for _, bad := range badPayloads {
 		resp, _ := requestJSON(t, stack.client, http.MethodPatch, stack.http.URL+"/api/settings", authHeaders, bad)
 		if resp.StatusCode != 422 {
 			t.Errorf("payload %v status = %d", bad, resp.StatusCode)
 		}
+	}
+	resp, data = requestJSON(t, stack.client, http.MethodPatch, stack.http.URL+"/api/settings", authHeaders, map[string]interface{}{
+		"public_url": "https://ui.example.com/",
+	})
+	if resp.StatusCode != 200 {
+		t.Fatalf("public url patch status=%d body=%s", resp.StatusCode, data)
+	}
+	decodeBody(t, data, &current)
+	if current.Settings["public_url"] != "https://ui.example.com" || current.Settings["dark_mode"] != false {
+		t.Fatalf("public url settings = %v", current.Settings)
+	}
+	resp, data = requestJSON(t, stack.client, http.MethodPatch, stack.http.URL+"/api/settings", authHeaders, map[string]interface{}{
+		"public_url": "   ",
+	})
+	if resp.StatusCode != 200 {
+		t.Fatalf("clear public url status=%d body=%s", resp.StatusCode, data)
+	}
+	decodeBody(t, data, &current)
+	if current.Settings["public_url"] != nil || stack.server.Settings().PublicURL != nil {
+		t.Fatalf("cleared public_url = %#v / %+v", current.Settings["public_url"], stack.server.Settings().PublicURL)
 	}
 }
 
@@ -915,7 +952,7 @@ func TestStartupAppliesPersistedOverridesAndWarns(t *testing.T) {
 	data, _ := json.Marshal(map[string]interface{}{
 		"version": 1,
 		"settings": map[string]interface{}{
-			"default_url": "https://startup.example", "default_width": 1440, "default_height": 900, "dark_mode": false,
+			"public_url": "https://startup.example.com/", "default_url": "https://startup.example", "default_width": 1440, "default_height": 900, "dark_mode": false,
 			"extension_ids": []string{"ddkjiahejlhfcafbddmgiahcphecmpfh"},
 		},
 	})
@@ -924,7 +961,8 @@ func TestStartupAppliesPersistedOverridesAndWarns(t *testing.T) {
 	}
 	app := New(settings, Options{Runtime: newFakeRuntime(settings), CDP: &fakeCDP{}})
 	effective := app.Settings()
-	if effective.DefaultURL != "https://startup.example" || effective.DefaultWidth != 1440 || effective.DarkMode ||
+	if effective.PublicURL == nil || *effective.PublicURL != "https://startup.example.com" ||
+		effective.DefaultURL != "https://startup.example" || effective.DefaultWidth != 1440 || effective.DarkMode ||
 		len(effective.ExtensionIDs) != 1 || effective.ExtensionIDs[0] != "ddkjiahejlhfcafbddmgiahcphecmpfh" {
 		t.Fatalf("effective settings = %+v", effective)
 	}

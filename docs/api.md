@@ -41,6 +41,7 @@ Editable fields:
 
 | Field | Range / type |
 | --- | --- |
+| `public_url` | `http://` or `https://` URL, up to 2048 chars; empty string or `null` clears it and falls back to the request host |
 | `default_url` | non-empty string, up to 2048 chars |
 | `default_width` / `default_height` | 320–3840 / 240–2160 |
 | `default_locale` | 2–32 chars |
@@ -52,7 +53,7 @@ Editable fields:
 | `start_timeout_sec` | 1–3600 |
 | `reconcile_interval_sec` | 5–3600 |
 
-Browser defaults and `extension_ids` apply to newly created sandboxes or restarted sandboxes. Dark mode, GPU, and limits apply to new requests or restarted sandboxes. Deployment-level settings from `.env` (tokens, secrets, ports, image/network, data directory) are not editable here.
+`public_url` applies immediately to newly generated CDP/live-view URLs and session cookie `Secure` behavior. Browser defaults and `extension_ids` apply to newly created sandboxes or restarted sandboxes. Dark mode, GPU, and limits apply to new requests or restarted sandboxes. Deployment-level settings from `.env` (tokens, secrets, ports, image/network, data directory) are not editable here.
 
 ### `POST /api/settings/reset`
 

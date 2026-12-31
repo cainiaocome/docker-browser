@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 // EditableFields are the settings that can be overridden from the dashboard
 // and persisted in settings.json.
 var EditableFields = []string{
+	"public_url",
 	"default_url",
 	"default_width",
 	"default_height",
@@ -67,10 +69,35 @@ func inRange(value, min, max int) bool {
 }
 
 func validateField(key string, raw json.RawMessage) (interface{}, error) {
-	if strings.TrimSpace(string(raw)) == "null" && key != "default_timezone" {
+	if strings.TrimSpace(string(raw)) == "null" && key != "default_timezone" && key != "public_url" {
 		return nil, errors.New("cannot be null")
 	}
 	switch key {
+	case "public_url":
+		if strings.TrimSpace(string(raw)) == "null" {
+			return nil, nil
+		}
+		var value string
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return nil, errors.New("must be a string or null")
+		}
+		value = strings.TrimSpace(value)
+		if len([]rune(value)) > 2048 {
+			return nil, errors.New("must be at most 2048 characters")
+		}
+		value = strings.TrimRight(value, "/")
+		if value == "" {
+			return nil, nil
+		}
+		parsed, err := url.Parse(value)
+		if err != nil || parsed.Host == "" {
+			return nil, errors.New("must be an http:// or https:// URL")
+		}
+		parsed.Scheme = strings.ToLower(parsed.Scheme)
+		if parsed.Scheme != "http" && parsed.Scheme != "https" {
+			return nil, errors.New("must be an http:// or https:// URL")
+		}
+		return strings.TrimRight(parsed.String(), "/"), nil
 	case "default_url":
 		var value string
 		if err := json.Unmarshal(raw, &value); err != nil {
@@ -233,6 +260,12 @@ func ApplyOverrides(settings Settings, overrides map[string]interface{}) Setting
 	updated := settings
 	for key, value := range overrides {
 		switch key {
+		case "public_url":
+			if value == nil {
+				updated.PublicURL = nil
+			} else if v, ok := value.(string); ok {
+				updated.PublicURL = &v
+			}
 		case "default_url":
 			if v, ok := value.(string); ok {
 				updated.DefaultURL = v

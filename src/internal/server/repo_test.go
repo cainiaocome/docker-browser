@@ -82,7 +82,9 @@ func TestAdminInlineJavaScriptParses(t *testing.T) {
 		`id="set-gpu"`,
 		`id="set-ticket-ttl"`,
 		`id="set-extension-ids"`,
+		`id="set-public-url"`,
 		`extension_ids`,
+		`public_url`,
 		`/api/settings`,
 		"Reset to .env defaults",
 	} {

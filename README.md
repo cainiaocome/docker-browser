@@ -20,7 +20,7 @@ One static Go controller binary and one runtime image, in a single image and Com
 - **Persistent workspaces** — browser profiles, cookies, logins, downloads, and files survive stop/start and controller restarts.
 - **Simple auth** — one admin token protects the dashboard and REST API. Signed tickets protect CDP and live-view links.
 - **Self-contained dashboard** — plain HTML/CSS/JS served by the controller; no frontend build step or external CDN.
-- **Editable settings** — tune browser defaults, dark mode, GPU mode, and limits from the dashboard; values are stored in the data volume with read-only deployment info shown alongside.
+- **Editable settings** — tune browser defaults, public URL, dark mode, GPU mode, and limits from the dashboard; values are stored in the data volume with read-only deployment info shown alongside.
 
 ## Quick start
 
@@ -229,7 +229,7 @@ Extensions can be force-installed through Chromium's managed policy mechanism wi
 | `BROWSER_APP_NAME` | `docker-browser` | Service name reported by `/api/info`. |
 | `BROWSER_ADMIN_TOKEN` | `dev-admin-token` | Bearer token for the dashboard and REST API. Change this for any shared or public deployment. |
 | `BROWSER_TICKET_SECRET` | random per startup | HMAC secret for CDP and live-view tickets. Set it to keep links valid across restarts. |
-| `BROWSER_PUBLIC_URL` | derived from request | Public base URL, e.g. `https://browser.example.com`, when behind a reverse proxy or TLS terminator. |
+| `BROWSER_PUBLIC_URL` | derived from request | Public base URL, e.g. `https://browser.example.com`, when behind a reverse proxy or TLS terminator. Can also be set in the dashboard Settings panel. |
 | `BROWSER_BIND_HOST` | `0.0.0.0` | Host interface for the published controller port (Compose only). Use `127.0.0.1` with an SSH tunnel or local reverse proxy. |
 | `BROWSER_PORT` | `8000` | Host port for the controller (Compose only). |
 | `BROWSER_CONTAINER_NAME` | `docker-browser` | Controller container name (Compose only). |

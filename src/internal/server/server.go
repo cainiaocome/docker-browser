@@ -277,6 +277,7 @@ func (s *Server) settingsPayload() map[string]interface{} {
 
 func editableValues(settings config.Settings) map[string]interface{} {
 	values := map[string]interface{}{
+		"public_url":             nil,
 		"default_url":            settings.DefaultURL,
 		"default_width":          settings.DefaultWidth,
 		"default_height":         settings.DefaultHeight,
@@ -290,6 +291,9 @@ func editableValues(settings config.Settings) map[string]interface{} {
 		"max_upload_bytes":       settings.MaxUploadBytes,
 		"start_timeout_sec":      settings.StartTimeoutSec,
 		"reconcile_interval_sec": settings.ReconcileIntervalSec,
+	}
+	if settings.PublicURL != nil {
+		values["public_url"] = *settings.PublicURL
 	}
 	if settings.DefaultTimezone != nil {
 		values["default_timezone"] = *settings.DefaultTimezone

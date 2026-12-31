@@ -344,6 +344,7 @@ func TestPreferencesRoundTripAndApply(t *testing.T) {
 	settings, _ := Load()
 	settings.DataDir = t.TempDir()
 	overrides := map[string]interface{}{
+		"public_url":             "https://public.example.com/",
 		"default_url":            "https://dark.example",
 		"default_width":          1600,
 		"default_height":         900,
@@ -372,7 +373,8 @@ func TestPreferencesRoundTripAndApply(t *testing.T) {
 		t.Fatalf("loaded %d overrides, want %d: %+v", len(loaded), len(overrides), loaded)
 	}
 	effective := ApplyOverrides(settings, loaded)
-	if effective.DefaultURL != "https://dark.example" || effective.DefaultWidth != 1600 || effective.DefaultHeight != 900 ||
+	if effective.PublicURL == nil || *effective.PublicURL != "https://public.example.com" ||
+		effective.DefaultURL != "https://dark.example" || effective.DefaultWidth != 1600 || effective.DefaultHeight != 900 ||
 		effective.DefaultLocale != "fr-FR" || effective.DefaultTimezone == nil || *effective.DefaultTimezone != "Europe/Paris" ||
 		effective.DarkMode || !effective.RuntimeGPU || effective.TicketTTLSec != 7200 ||
 		effective.SessionCookieTTLSec != 600 || effective.MaxUploadBytes != 2048 ||
@@ -385,7 +387,9 @@ func TestPreferencesNullTimezoneAndClear(t *testing.T) {
 	settings := Settings{DataDir: t.TempDir()}
 	tz := "UTC"
 	settings.DefaultTimezone = &tz
-	overrides := map[string]interface{}{"default_timezone": nil}
+	publicURL := "https://env.example.com"
+	settings.PublicURL = &publicURL
+	overrides := map[string]interface{}{"default_timezone": nil, "public_url": nil}
 	if err := SaveOverrides(settings, overrides); err != nil {
 		t.Fatal(err)
 	}
@@ -394,8 +398,8 @@ func TestPreferencesNullTimezoneAndClear(t *testing.T) {
 		t.Fatalf("timezone override = %#v", loaded["default_timezone"])
 	}
 	effective := ApplyOverrides(settings, loaded)
-	if effective.DefaultTimezone != nil {
-		t.Fatalf("timezone = %v", effective.DefaultTimezone)
+	if effective.DefaultTimezone != nil || effective.PublicURL != nil {
+		t.Fatalf("timezone/public url = %v / %v", effective.DefaultTimezone, effective.PublicURL)
 	}
 	if err := ClearOverrides(settings); err != nil {
 		t.Fatal(err)
@@ -455,6 +459,10 @@ func TestValidateOverridesErrors(t *testing.T) {
 		`{"extension_ids": "ddkjiahejlhfcafbddmgiahcphecmpfh"}`,
 		`{"extension_ids": ["bad-id"]}`,
 		`{"extension_ids": ["ddkjiahejlhfcafbddmgiahcphecmpfh", "bad-id"]}`,
+		`{"public_url": 123}`,
+		`{"public_url": "ftp://browser.example.com"}`,
+		`{"public_url": "browser.example.com"}`,
+		`{"public_url": "https://"}`,
 	}
 	for _, raw := range bad {
 		var values map[string]json.RawMessage
@@ -466,13 +474,33 @@ func TestValidateOverridesErrors(t *testing.T) {
 		}
 	}
 	var blank map[string]json.RawMessage
-	_ = json.Unmarshal([]byte(`{"default_timezone": "   "}`), &blank)
+	_ = json.Unmarshal([]byte(`{"default_timezone": "   ", "public_url": ""}`), &blank)
 	validated, err := ValidateOverrides(blank)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if value, ok := validated["default_timezone"]; !ok || value != nil {
 		t.Fatalf("blank timezone = %#v", validated)
+	}
+	if value, ok := validated["public_url"]; !ok || value != nil {
+		t.Fatalf("blank public_url = %#v", validated)
+	}
+	for _, raw := range []string{`{"public_url": "   "}`, `{"public_url": null}`} {
+		var values map[string]json.RawMessage
+		_ = json.Unmarshal([]byte(raw), &values)
+		parsed, err := ValidateOverrides(values)
+		if err != nil || parsed["public_url"] != nil {
+			t.Fatalf("%s validated=%#v err=%v", raw, parsed, err)
+		}
+	}
+	var publicRaw map[string]json.RawMessage
+	_ = json.Unmarshal([]byte(`{"public_url": " https://browser.example.com/ "}`), &publicRaw)
+	validated, err = ValidateOverrides(publicRaw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if validated["public_url"] != "https://browser.example.com" {
+		t.Fatalf("normalized public_url = %#v", validated["public_url"])
 	}
 	var extensionRaw map[string]json.RawMessage
 	_ = json.Unmarshal([]byte(`{"extension_ids": ["DDKJIAHEJLH FCAFBDDMGIAHCPHECMPFH", "ddkjiahejlhfcafbddmgiahcphecmpfh", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`), &extensionRaw)

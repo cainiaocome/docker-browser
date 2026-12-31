@@ -536,6 +536,15 @@
           </div>
         </section>
         <section class="settings-section">
+          <h3>Public access</h3>
+          <div class="settings-grid">
+            <div class="field span-2">
+              <label for="set-public-url">Public URL</label>
+              <input id="set-public-url" type="url" placeholder="Auto (request host)">
+            </div>
+          </div>
+        </section>
+        <section class="settings-section">
           <h3>Limits and timeouts</h3>
           <div class="settings-grid">
             <div class="field">
@@ -569,7 +578,7 @@
           <button id="settings-reset" class="btn" type="button">Reset to .env defaults</button>
           <button id="settings-cancel" class="btn" type="button">Cancel</button>
         </div>
-        <p class="settings-note">Browser defaults and extensions apply to newly created sandboxes; dark mode, GPU, limits, and ticket lifetimes also apply to new requests or restarted sandboxes. Extensions are installed via Chromium managed policy and need Chrome Web Store access. Changes are stored in <code>settings.json</code> inside the data directory.</p>
+        <p class="settings-note">Public URL applies immediately to newly generated CDP/live-view links and the session cookie Secure flag; leave it blank to derive it from the request host. Browser defaults and extensions apply to newly created sandboxes; dark mode, GPU, limits, and ticket lifetimes also apply to new requests or restarted sandboxes. Extensions are installed via Chromium managed policy and need Chrome Web Store access. Changes are stored in <code>settings.json</code> inside the data directory.</p>
       </form>
     </div>
   </div>
@@ -817,6 +826,7 @@
       }
 
       function fillSettingsForm(settings) {
+        $("set-public-url").value = settings.public_url || "";
         $("set-url").value = settings.default_url || "";
         $("set-width").value = settings.default_width || 1920;
         $("set-height").value = settings.default_height || 1080;
@@ -837,7 +847,6 @@
         const settings = info.settings || {};
         const rows = [
           ["Service", `${info.name || "docker-browser"} v${info.version || ""}`],
-          ["Public URL", settings.public_url || "Auto (request host)"],
           ["Admin token", settings.admin_token_default ? "Insecure default" : "Configured"],
           ["Ticket secret", settings.ticket_secret_is_generated ? "Generated per restart" : "Fixed"],
           ["Runtime image", info.runtime_image || "unknown"],
@@ -1097,6 +1106,7 @@
         saveBtn.textContent = "Saving…";
         try {
           const payload = {
+            public_url: $("set-public-url").value.trim(),
             default_url: $("set-url").value.trim(),
             default_width: Number($("set-width").value),
             default_height: Number($("set-height").value),
