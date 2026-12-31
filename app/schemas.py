@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class CreateSandboxRequest(BaseModel):
@@ -64,3 +64,33 @@ class CdpTicketRequest(BaseModel):
 
 class SessionTicketRequest(BaseModel):
     ttl_sec: int | None = Field(default=None, ge=30, le=3600)
+
+
+class SettingsUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    default_url: str | None = Field(default=None, min_length=1, max_length=2048)
+    default_width: int | None = Field(default=None, ge=320, le=3840)
+    default_height: int | None = Field(default=None, ge=240, le=2160)
+    default_locale: str | None = Field(default=None, min_length=2, max_length=32)
+    default_timezone: str | None = Field(default=None, max_length=64)
+    dark_mode: bool | None = None
+    runtime_gpu: bool | None = None
+    ticket_ttl_sec: int | None = Field(default=None, ge=30, le=31536000)
+    session_cookie_ttl_sec: int | None = Field(default=None, ge=30, le=31536000)
+    max_upload_bytes: int | None = Field(default=None, ge=1, le=100 * 1024 * 1024 * 1024)
+    start_timeout_sec: int | None = Field(default=None, ge=1, le=3600)
+    reconcile_interval_sec: int | None = Field(default=None, ge=5, le=3600)
+
+    @field_validator("default_url", "default_locale", mode="before")
+    @classmethod
+    def _strip_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("default_timezone", mode="before")
+    @classmethod
+    def _blank_timezone_to_none(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value

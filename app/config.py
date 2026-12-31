@@ -65,6 +65,10 @@ class Settings:
     def state_file(self) -> Path:
         return self.data_dir / "sandboxes.json"
 
+    @property
+    def settings_file(self) -> Path:
+        return self.data_dir / "settings.json"
+
     def sandbox_dir(self, sandbox_id: str) -> Path:
         return self.sandboxes_dir / sandbox_id
 

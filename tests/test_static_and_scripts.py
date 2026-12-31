@@ -46,6 +46,14 @@ def test_admin_inline_javascript_parses():
     assert inline, "expected inline admin JavaScript"
     assert ">Copy CDP URL</button>" in html
     assert "document.execCommand(\"copy\")" in html
+    assert 'id="settings-btn"' in html
+    assert 'id="settings-overlay"' in html
+    assert 'id="settings-form"' in html
+    assert 'id="set-dark-mode"' in html
+    assert 'id="set-gpu"' in html
+    assert 'id="set-ticket-ttl"' in html
+    assert "/api/settings" in html
+    assert "Reset to .env defaults" in html
     for index, script in enumerate(inline):
         path = ROOT / "tests" / f".admin-inline-{index}.js"
         path.write_text(script, "utf-8")

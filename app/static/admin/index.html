@@ -125,6 +125,48 @@
     .btn.small { min-height: 31px; padding: 5px 10px; font-size: 12px; border-radius: 8px; }
     .btn svg { width: 14px; height: 14px; }
     .login-card .btn { width: 100%; min-height: 42px; margin-top: 14px; font-size: 13.5px; }
+    .settings-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(5, 9, 15, .8);
+      backdrop-filter: blur(10px);
+    }
+    .settings-card {
+      width: min(760px, 100%);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, #131f30, #0d1522 65%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .settings-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
+    .settings-head h2 { font-size: 18px; margin: 0 0 5px; letter-spacing: -.02em; }
+    .settings-head p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .settings-section { border-top: 1px solid rgba(255, 255, 255, .07); padding-top: 16px; margin-top: 16px; }
+    .settings-section:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+    .settings-section h3 { font-size: 12.5px; margin: 0 0 12px; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+    .settings-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .settings-grid .span-2 { grid-column: span 2; }
+    .check-list { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+    .check-label { display: flex; align-items: flex-start; gap: 9px; color: var(--text); font-size: 12.5px; line-height: 1.45; cursor: pointer; }
+    .check-label input[type="checkbox"] { width: 15px; height: 15px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
+    .settings-readonly { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 7px 14px; margin: 0; font-size: 12px; line-height: 1.45; }
+    .settings-readonly dt { color: var(--faint); }
+    .settings-readonly dd { color: var(--muted); margin: 0; overflow-wrap: anywhere; }
+    .settings-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 20px; }
+    .settings-note { margin: 12px 0 0; color: var(--faint); font-size: 11.5px; line-height: 1.55; }
+    @media (max-width: 720px) {
+      .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .settings-readonly { grid-template-columns: 1fr; gap: 2px; }
+      .settings-readonly dd { margin-bottom: 8px; }
+    }
     .app { max-width: 1440px; margin: 0 auto; padding: 0 24px 56px; }
     .topbar {
       display: flex;
@@ -382,6 +424,7 @@
       </div>
       <div class="topbar-right">
         <span id="version-chip" class="version-chip"></span>
+        <button id="settings-btn" class="btn small" type="button">Settings</button>
         <button id="refresh-btn" class="btn small" type="button">Refresh</button>
         <button id="logout-btn" class="btn small" type="button">Log out</button>
       </div>
@@ -449,6 +492,84 @@
     <div id="footer-note" class="footer-note"></div>
   </div>
 
+  <div id="settings-overlay" class="settings-overlay" hidden>
+    <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="settings-head">
+        <div>
+          <h2 id="settings-title">Settings</h2>
+          <p>Saved in the data volume and applied immediately. Deployment-level values still come from <code>.env</code>.</p>
+        </div>
+        <button id="settings-close" class="btn small" type="button">Close</button>
+      </div>
+      <form id="settings-form" autocomplete="off">
+        <section class="settings-section">
+          <h3>Browser defaults</h3>
+          <div class="settings-grid">
+            <div class="field span-2">
+              <label for="set-url">Default start URL</label>
+              <input id="set-url" type="url" required>
+            </div>
+            <div class="field">
+              <label for="set-width">Default width</label>
+              <input id="set-width" type="number" min="320" max="3840" required>
+            </div>
+            <div class="field">
+              <label for="set-height">Default height</label>
+              <input id="set-height" type="number" min="240" max="2160" required>
+            </div>
+            <div class="field">
+              <label for="set-locale">Default locale</label>
+              <input id="set-locale" type="text" required>
+            </div>
+            <div class="field">
+              <label for="set-timezone">Default timezone</label>
+              <input id="set-timezone" type="text" placeholder="System default">
+            </div>
+          </div>
+          <div class="check-list">
+            <label class="check-label"><input id="set-dark-mode" type="checkbox"> Dark mode: dark Chromium UI and automatic dark rendering for sites without a dark theme</label>
+            <label class="check-label"><input id="set-gpu" type="checkbox"> Software GPU: enable WebGL / SwiftShader in new and restarted sandboxes</label>
+          </div>
+        </section>
+        <section class="settings-section">
+          <h3>Limits and timeouts</h3>
+          <div class="settings-grid">
+            <div class="field">
+              <label for="set-ticket-ttl">CDP ticket lifetime (s)</label>
+              <input id="set-ticket-ttl" type="number" min="30" max="31536000" required>
+            </div>
+            <div class="field">
+              <label for="set-session-ttl">Live-view cookie lifetime (s)</label>
+              <input id="set-session-ttl" type="number" min="30" max="31536000" required>
+            </div>
+            <div class="field">
+              <label for="set-max-upload">Max upload bytes</label>
+              <input id="set-max-upload" type="number" min="1" required>
+            </div>
+            <div class="field">
+              <label for="set-start-timeout">Start timeout (s)</label>
+              <input id="set-start-timeout" type="number" min="1" max="3600" required>
+            </div>
+            <div class="field">
+              <label for="set-reconcile">Reconcile interval (s)</label>
+              <input id="set-reconcile" type="number" min="5" max="3600" required>
+            </div>
+          </div>
+        </section>
+        <section class="settings-section">
+          <h3>Deployment (read-only)</h3>
+          <dl id="settings-readonly" class="settings-readonly"></dl>
+        </section>
+        <div class="settings-actions">
+          <button id="settings-save" class="btn primary" type="submit">Save settings</button>
+          <button id="settings-reset" class="btn" type="button">Reset to .env defaults</button>
+          <button id="settings-cancel" class="btn" type="button">Cancel</button>
+        </div>
+        <p class="settings-note">Browser defaults apply to newly created sandboxes. Dark mode, GPU, limits, and ticket lifetimes also apply to new requests or restarted sandboxes. Changes are stored in <code>settings.json</code> inside the data directory.</p>
+      </form>
+    </div>
+  </div>
+
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
   <script>
@@ -479,6 +600,9 @@
       const versionChip = $("version-chip");
       const footerNote = $("footer-note");
       const toastStack = $("toast-stack");
+      const settingsOverlay = $("settings-overlay");
+      const settingsForm = $("settings-form");
+      const settingsReadonly = $("settings-readonly");
 
       function escapeHtml(value) {
         return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -670,13 +794,76 @@
         }
       }
 
+      function applyCreateDefaults() {
+        const defs = (state.info && state.info.defaults) || {};
+        if (defs.url) $("create-url").placeholder = defs.url;
+        if (defs.locale) $("create-locale").placeholder = defs.locale;
+        $("create-timezone").placeholder = defs.timezone || "System default";
+        const width = Number(defs.width) || 1920;
+        const height = Number(defs.height) || 1080;
+        const sizeSelect = $("create-size");
+        const value = `${width}x${height}`;
+        if (!Array.from(sizeSelect.options).some((option) => option.value === value)) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = `${width} × ${height}`;
+          sizeSelect.appendChild(option);
+        }
+        sizeSelect.value = value;
+      }
+
+      function fillSettingsForm(settings) {
+        $("set-url").value = settings.default_url || "";
+        $("set-width").value = settings.default_width || 1920;
+        $("set-height").value = settings.default_height || 1080;
+        $("set-locale").value = settings.default_locale || "en-US";
+        $("set-timezone").value = settings.default_timezone || "";
+        $("set-dark-mode").checked = settings.dark_mode !== false;
+        $("set-gpu").checked = Boolean(settings.runtime_gpu);
+        $("set-ticket-ttl").value = settings.ticket_ttl_sec ?? 31536000;
+        $("set-session-ttl").value = settings.session_cookie_ttl_sec ?? 43200;
+        $("set-max-upload").value = settings.max_upload_bytes ?? 104857600;
+        $("set-start-timeout").value = settings.start_timeout_sec ?? 45;
+        $("set-reconcile").value = settings.reconcile_interval_sec ?? 15;
+      }
+
+      function renderSettingsReadonly() {
+        const info = state.info || {};
+        const settings = info.settings || {};
+        const rows = [
+          ["Service", `${info.name || "docker-browser"} v${info.version || ""}`],
+          ["Public URL", settings.public_url || "Auto (request host)"],
+          ["Admin token", settings.admin_token_default ? "Insecure default" : "Configured"],
+          ["Ticket secret", settings.ticket_secret_is_generated ? "Generated per restart" : "Fixed"],
+          ["Runtime image", info.runtime_image || "unknown"],
+          ["Runtime network", info.runtime_network || "unknown"],
+          ["Data directory", info.data_dir || "unknown"],
+          ["Ports", `CDP ${settings.cdp_port ?? 9223} · live ${settings.session_port ?? 6080} · VNC ${settings.vnc_port ?? 5900}`],
+          ["Trusted proxies", settings.forwarded_allow_ips || "127.0.0.1"],
+          ["UI settings file", `${info.data_dir || "/data"}/settings.json`],
+        ];
+        settingsReadonly.innerHTML = rows
+          .map(([label, value]) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`)
+          .join("");
+      }
+
+      function openSettings() {
+        if (!state.info) return;
+        fillSettingsForm(state.info.settings || {});
+        renderSettingsReadonly();
+        settingsOverlay.hidden = false;
+      }
+
+      function closeSettings() {
+        settingsOverlay.hidden = true;
+      }
+
       async function loadInfo() {
         const info = await api("/api/info");
         state.info = info;
         versionChip.textContent = "v" + info.version;
-        const defs = info.defaults || {};
-        if (defs.url) $("create-url").placeholder = defs.url;
-        if (defs.locale) $("create-locale").placeholder = defs.locale;
+        applyCreateDefaults();
+        if (!settingsOverlay.hidden) renderSettingsReadonly();
         footerNote.innerHTML = `Runtime image <code>${escapeHtml(info.runtime_image)}</code> · network <code>${escapeHtml(info.runtime_network)}</code> · data <code>${escapeHtml(info.data_dir)}</code><br>Rest API docs: <a href="/docs" target="_blank" rel="noreferrer">/docs</a>`;
         if (info.docker_available === false) {
           banner.hidden = false;
@@ -865,6 +1052,7 @@
       });
 
       $("logout-btn").addEventListener("click", () => {
+        closeSettings();
         localStorage.removeItem(TOKEN_KEY);
         state.token = "";
         state.sandboxes = [];
@@ -883,6 +1071,71 @@
           toast("Refreshed.", "success");
         } catch (error) {
           if (error.message !== "unauthorized") toast(error.message, "error");
+        }
+      });
+
+      $("settings-btn").addEventListener("click", openSettings);
+      $("settings-close").addEventListener("click", closeSettings);
+      $("settings-cancel").addEventListener("click", closeSettings);
+      settingsOverlay.addEventListener("click", (event) => {
+        if (event.target === settingsOverlay) closeSettings();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !settingsOverlay.hidden) closeSettings();
+      });
+
+      settingsForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const saveBtn = $("settings-save");
+        const original = saveBtn.textContent;
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Saving…";
+        try {
+          const payload = {
+            default_url: $("set-url").value.trim(),
+            default_width: Number($("set-width").value),
+            default_height: Number($("set-height").value),
+            default_locale: $("set-locale").value.trim(),
+            default_timezone: $("set-timezone").value.trim(),
+            dark_mode: $("set-dark-mode").checked,
+            runtime_gpu: $("set-gpu").checked,
+            ticket_ttl_sec: Number($("set-ticket-ttl").value),
+            session_cookie_ttl_sec: Number($("set-session-ttl").value),
+            max_upload_bytes: Number($("set-max-upload").value),
+            start_timeout_sec: Number($("set-start-timeout").value),
+            reconcile_interval_sec: Number($("set-reconcile").value),
+          };
+          const data = await api("/api/settings", { method: "PATCH", body: payload });
+          if (state.info) state.info.settings = data.settings;
+          await loadInfo();
+          closeSettings();
+          toast("Settings saved. New sandboxes and requests use the updated values.", "success");
+        } catch (error) {
+          if (error.message !== "unauthorized") toast(error.message, "error");
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.textContent = original;
+        }
+      });
+
+      $("settings-reset").addEventListener("click", async () => {
+        if (!window.confirm("Reset web settings to .env defaults?")) return;
+        const resetBtn = $("settings-reset");
+        const original = resetBtn.textContent;
+        resetBtn.disabled = true;
+        resetBtn.textContent = "Resetting…";
+        try {
+          const data = await api("/api/settings/reset", { method: "POST" });
+          if (state.info) state.info.settings = data.settings;
+          await loadInfo();
+          fillSettingsForm((state.info && state.info.settings) || {});
+          renderSettingsReadonly();
+          toast("Settings reset to .env defaults.", "success");
+        } catch (error) {
+          if (error.message !== "unauthorized") toast(error.message, "error");
+        } finally {
+          resetBtn.disabled = false;
+          resetBtn.textContent = original;
         }
       });
 
@@ -905,6 +1158,7 @@
           payload.height = size[1];
           const sandbox = await api("/api/sandboxes", { method: "POST", body: payload });
           createForm.reset();
+          applyCreateDefaults();
           toast(`Sandbox "${sandbox.name}" is running.`, "success");
           await loadSandboxes();
         } catch (error) {

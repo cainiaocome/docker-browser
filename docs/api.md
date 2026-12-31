@@ -25,7 +25,37 @@ Errors return JSON with `{"detail": "..."}` (except binary downloads/screenshots
 
 ### `GET /api/info`
 
-Returns settings the dashboard uses: defaults, Docker availability, detected runtime image/network, and data directory.
+Returns settings the dashboard uses: defaults, effective settings, Docker availability, detected runtime image/network, and data directory.
+
+## Settings
+
+### `GET /api/settings`
+
+Return the effective settings as `{"settings": {...}}`. Secrets and tokens are never included; status flags indicate whether the admin token is the default and whether the ticket secret is generated per restart.
+
+### `PATCH /api/settings`
+
+Partially update runtime-tunable settings. All fields are optional; only supplied fields change. Values are persisted atomically in `settings.json` inside `BROWSER_DATA_DIR` and applied immediately.
+
+Editable fields:
+
+| Field | Range / type |
+| --- | --- |
+| `default_url` | non-empty string, up to 2048 chars |
+| `default_width` / `default_height` | 320–3840 / 240–2160 |
+| `default_locale` | 2–32 chars |
+| `default_timezone` | string up to 64 chars; empty string or `null` clears it |
+| `dark_mode` / `runtime_gpu` | boolean |
+| `ticket_ttl_sec` / `session_cookie_ttl_sec` | 30–31536000 seconds |
+| `max_upload_bytes` | 1–107374182400 |
+| `start_timeout_sec` | 1–3600 |
+| `reconcile_interval_sec` | 5–3600 |
+
+Browser defaults apply to newly created sandboxes. Dark mode, GPU, and limits apply to new requests or restarted sandboxes. Deployment-level settings from `.env` (tokens, secrets, ports, image/network, data directory) are not editable here.
+
+### `POST /api/settings/reset`
+
+Remove persisted overrides and restore the `.env` defaults for all editable fields. Returns the restored effective settings.
 
 ## Sandboxes
 

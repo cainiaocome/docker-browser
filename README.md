@@ -20,6 +20,7 @@ One image, one Compose file, no local build required.
 - **Persistent workspaces** — browser profiles, cookies, logins, downloads, and files survive stop/start and controller restarts.
 - **Simple auth** — one admin token protects the dashboard and REST API. Short-lived signed tickets protect CDP and live-view links.
 - **Self-contained dashboard** — plain HTML/CSS/JS served by the controller; no frontend build step or external CDN.
+- **Editable settings** — tune browser defaults, dark mode, GPU mode, and limits from the dashboard; values are stored in the data volume with read-only deployment info shown alongside.
 
 ## Quick start
 
@@ -217,6 +218,8 @@ Browser downloads are saved to `workspace/downloads/`. Files uploaded to `worksp
 ## Configuration
 
 Put variables in `.env` next to `compose.yaml`, or pass them with `docker run -e`. See [`.env.example`](.env.example) for a copyable file containing every option.
+
+Many runtime-tunable settings can also be edited from the dashboard **Settings** panel (or `GET`/`PATCH /api/settings` and `POST /api/settings/reset`). Saved overrides live in `settings.json` inside the data volume, take precedence over `.env` defaults, and apply immediately without a restart. Deployment-level settings (admin token, ticket secret, image/network, ports, data directory) remain environment-only and are shown read-only in the panel.
 
 | Variable | Default | Description |
 | --- | --- | --- |

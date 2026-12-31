@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, R
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 
 from app import __version__
-from app import cdp
+from app import cdp, preferences
 from app.config import Settings, get_settings
 from app.docker_runtime import RuntimeErrorWithLogs
 from app.manager import LifecycleError, SandboxManager
@@ -25,6 +25,7 @@ from app.schemas import (
     NavigateRequest,
     ScreenshotRequest,
     SessionTicketRequest,
+    SettingsUpdateRequest,
     UpdateSandboxRequest,
 )
 from app.tickets import InvalidTicket, issue_ticket, verify_ticket
@@ -74,6 +75,40 @@ def _sandbox_or_404(ref: str) -> dict[str, Any]:
     return sandbox
 
 
+def _settings_payload() -> dict[str, Any]:
+    return {
+        "app_name": settings.app_name,
+        "default_url": settings.default_url,
+        "default_width": settings.default_width,
+        "default_height": settings.default_height,
+        "default_locale": settings.default_locale,
+        "default_timezone": settings.default_timezone,
+        "dark_mode": settings.dark_mode,
+        "runtime_gpu": settings.runtime_gpu,
+        "ticket_ttl_sec": settings.ticket_ttl_sec,
+        "session_cookie_ttl_sec": settings.session_cookie_ttl_sec,
+        "max_upload_bytes": settings.max_upload_bytes,
+        "start_timeout_sec": settings.start_timeout_sec,
+        "reconcile_interval_sec": settings.reconcile_interval_sec,
+        "public_url": settings.public_url,
+        "forwarded_allow_ips": settings.forwarded_allow_ips,
+        "admin_token_default": settings.admin_token == "dev-admin-token",
+        "ticket_secret_is_generated": settings.ticket_secret_is_generated,
+        "cdp_port": settings.cdp_port,
+        "session_port": settings.session_port,
+        "vnc_port": settings.vnc_port,
+    }
+
+
+def _apply_effective_settings(new_settings: Settings) -> None:
+    global settings
+    settings = new_settings
+    manager.settings = new_settings
+    manager.store.settings = new_settings
+    if hasattr(manager, "runtime"):
+        manager.runtime.settings = new_settings
+
+
 def _set_session_cookie(response: Response, sandbox_id: str, *, secure: bool) -> None:
     token, _ = issue_ticket(
         sandbox_id,
@@ -105,6 +140,9 @@ async def _reconcile_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    overrides = preferences.load_overrides(settings)
+    if overrides:
+        _apply_effective_settings(preferences.apply_overrides(settings, overrides))
     if settings.admin_token == "dev-admin-token":
         logger.warning("BROWSER_ADMIN_TOKEN is using the insecure default; set a strong token before exposing the service.")
     if settings.ticket_secret_is_generated:
@@ -196,7 +234,41 @@ def api_info() -> dict[str, Any]:
             "locale": settings.default_locale,
             "timezone": settings.default_timezone,
         },
+        "settings": _settings_payload(),
     }
+
+
+@api.get("/settings")
+def get_settings_endpoint() -> dict[str, Any]:
+    return {"settings": _settings_payload()}
+
+
+@api.patch("/settings")
+def update_settings(payload: SettingsUpdateRequest) -> dict[str, Any]:
+    updates = payload.model_dump(exclude_unset=True)
+    for key, value in updates.items():
+        if key != "default_timezone" and value is None:
+            raise HTTPException(status_code=422, detail=f"{key} cannot be null")
+    overrides = preferences.load_overrides(settings)
+    overrides.update(updates)
+    try:
+        overrides = preferences.validate_overrides(overrides)
+    except Exception as exc:  # noqa: BLE001 - defensive; request was validated
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    effective = preferences.apply_overrides(settings, overrides)
+    preferences.save_overrides(effective, overrides)
+    _apply_effective_settings(effective)
+    return {"settings": _settings_payload()}
+
+
+@api.post("/settings/reset")
+def reset_settings() -> dict[str, Any]:
+    env_settings = get_settings()
+    reset_values = {field: getattr(env_settings, field) for field in preferences.EDITABLE_FIELDS}
+    effective = preferences.apply_overrides(settings, reset_values)
+    preferences.clear_overrides(settings)
+    _apply_effective_settings(effective)
+    return {"settings": _settings_payload()}
 
 
 @api.get("/sandboxes")
