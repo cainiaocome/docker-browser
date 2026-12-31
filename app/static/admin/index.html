@@ -407,9 +407,9 @@
           <div class="field">
             <label for="create-size">Desktop size</label>
             <select id="create-size">
+              <option value="1920x1080">1920 × 1080</option>
               <option value="1440x900">1440 × 900</option>
               <option value="1280x800">1280 × 800</option>
-              <option value="1920x1080">1920 × 1080</option>
               <option value="1024x768">1024 × 768</option>
             </select>
           </div>
@@ -870,7 +870,7 @@
         const original = createBtn.textContent;
         createBtn.textContent = "Creating…";
         try {
-          const size = ($("create-size").value || "1440x900").split("x").map(Number);
+          const size = ($("create-size").value || "1920x1080").split("x").map(Number);
           const payload = {};
           const add = (key, value) => { if (value !== undefined && value !== null && String(value).trim() !== "") payload[key] = String(value).trim(); };
           add("name", $("create-name").value);

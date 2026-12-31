@@ -44,8 +44,8 @@ Sandbox references (`{ref}`) can be the sandbox `id` (`sb_xxxxxxxx`) or its `nam
       "updated_at": "2026-01-01T00:00:04Z",
       "last_active_at": "2026-01-01T00:00:04Z",
       "url": "https://example.com",
-      "width": 1440,
-      "height": 900,
+      "width": 1920,
+      "height": 1080,
       "locale": "en-US",
       "timezone": null,
       "http_proxy": null,
@@ -73,8 +73,8 @@ Request fields (all optional):
 | --- | --- | --- | --- |
 | `name` | string | `sandbox-<id>` | 1–63 chars: letters, digits, `.`, `_`, `-`; must be unique |
 | `url` | string | `BROWSER_DEFAULT_URL` | Initial page |
-| `width` | integer | `1440` | 320–3840 |
-| `height` | integer | `900` | 240–2160 |
+| `width` | integer | `1920` | 320–3840 |
+| `height` | integer | `1080` | 240–2160 |
 | `locale` | string | `en-US` | Passed to Chromium `--lang` |
 | `timezone` | string | unset | IANA name, e.g. `Asia/Shanghai` |
 | `http_proxy` / `https_proxy` | string | unset | Applied to Chromium |

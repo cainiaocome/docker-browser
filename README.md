@@ -117,7 +117,7 @@ All management endpoints require `Authorization: Bearer <BROWSER_ADMIN_TOKEN>`. 
 curl -sS -X POST http://localhost:8000/api/sandboxes \
   -H "Authorization: Bearer dev-admin-token" \
   -H "Content-Type: application/json" \
-  -d '{"name":"demo","url":"https://example.com","width":1440,"height":900}'
+  -d '{"name":"demo","url":"https://example.com","width":1920,"height":1080}'
 ```
 
 ### Get a CDP URL for Playwright
@@ -232,7 +232,7 @@ Put variables in `.env` next to `compose.yaml`, or pass them with `docker run -e
 | `BROWSER_RUNTIME_NETWORK` | detected | Docker network to attach sandbox containers to. Auto-detected from the controller container by default. |
 | `BROWSER_DATA_DIR` | `/data` | Data directory inside the controller (and runtime) containers. Compose mounts the data volume here. |
 | `BROWSER_DEFAULT_URL` | `https://example.com` | Default starting URL for new sandboxes. |
-| `BROWSER_DEFAULT_WIDTH` / `HEIGHT` | `1440` / `900` | Default desktop size. |
+| `BROWSER_DEFAULT_WIDTH` / `HEIGHT` | `1920` / `1080` | Default desktop size. |
 | `BROWSER_DEFAULT_LOCALE` | `en-US` | Default Chromium locale. |
 | `BROWSER_DEFAULT_TIMEZONE` | unset | Default container timezone. |
 | `BROWSER_TICKET_TTL_SEC` | `3600` | Default CDP ticket lifetime. |

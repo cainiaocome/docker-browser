@@ -132,6 +132,9 @@ def test_end_to_end_lifecycle_novnc_and_cdp_websocket():
         )
         assert screenshot.status_code == 200
         assert screenshot.content.startswith(b"\x89PNG\r\n\x1a\n")
+        import struct
+
+        assert struct.unpack(">II", screenshot.content[16:24]) == (1920, 1080)
 
         # Files API round-trip.
         upload = client.put(

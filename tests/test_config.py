@@ -33,8 +33,8 @@ def test_defaults_without_environment():
     assert settings.public_url is None
     assert settings.forwarded_allow_ips == "127.0.0.1"
     assert settings.default_url == "https://example.com"
-    assert settings.default_width == 1440
-    assert settings.default_height == 900
+    assert settings.default_width == 1920
+    assert settings.default_height == 1080
     assert settings.default_locale == "en-US"
     assert settings.default_timezone is None
     assert settings.ticket_ttl_sec == 3600
@@ -113,8 +113,8 @@ def test_bool_false_values(monkeypatch: pytest.MonkeyPatch, value: str):
 @pytest.mark.parametrize(
     "name, attr, default",
     [
-        ("BROWSER_DEFAULT_WIDTH", "default_width", 1440),
-        ("BROWSER_DEFAULT_HEIGHT", "default_height", 900),
+        ("BROWSER_DEFAULT_WIDTH", "default_width", 1920),
+        ("BROWSER_DEFAULT_HEIGHT", "default_height", 1080),
         ("BROWSER_TICKET_TTL_SEC", "ticket_ttl_sec", 3600),
         ("BROWSER_SESSION_COOKIE_TTL_SEC", "session_cookie_ttl_sec", 43200),
         ("BROWSER_MAX_UPLOAD_BYTES", "max_upload_bytes", 100 * 1024 * 1024),
@@ -191,6 +191,6 @@ def test_env_example_values_build_valid_settings(monkeypatch: pytest.MonkeyPatch
         monkeypatch.setenv(key, value)
     settings = get_settings()
     assert settings.app_name == "docker-browser"
-    assert settings.default_width == 1440
+    assert settings.default_width == 1920
     assert settings.runtime_gpu is False
     assert settings.data_dir == (tmp_path / "data").resolve()
