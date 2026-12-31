@@ -53,7 +53,7 @@ class SandboxManager:
                 sandbox_id = sandbox["id"]
                 container = self.runtime.find_container(sandbox_id)
                 if container is None:
-                    if sandbox.get("status") == "running":
+                    if sandbox.get("status") in {"running", "starting"}:
                         self.store.update(
                             sandbox_id,
                             status="stopped",
@@ -257,7 +257,9 @@ class SandboxManager:
             sandbox_id = sandbox["id"]
             fields: dict[str, Any] = {}
             if "name" in payload and payload["name"] is not None:
-                fields["name"] = self._validate_name(payload["name"], exclude_id=sandbox_id)
+                validated_name = self._validate_name(payload["name"], exclude_id=sandbox_id)
+                if validated_name is not None:
+                    fields["name"] = validated_name
             if "url" in payload and payload["url"]:
                 fields["url"] = payload["url"]
             for key in ("locale", "timezone", "http_proxy", "https_proxy", "no_proxy"):

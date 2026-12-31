@@ -1,8 +1,10 @@
 SHELL := /usr/bin/env bash
 COMPOSE ?= docker compose
 IMAGE ?= ghcr.io/cainiaocome/docker-browser:latest
+PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
+PYTEST ?= $(PYTHON) -m pytest
 
-.PHONY: help up down restart destroy pull logs ps build push test
+.PHONY: help up down restart destroy pull logs ps build push test test-integration
 
 help:
 	@printf '%s\n' \
@@ -18,7 +20,8 @@ help:
 		'  make ps        Show service status' \
 		'  make build     Build the image locally (maintainers only)' \
 		'  make push      Push the locally built image' \
-		'  make test      Run local syntax and unit checks' \
+		'  make test      Run syntax checks and the unit test suite' \
+		'  make test-integration  Run the Docker end-to-end test suite' \
 		'' \
 		'Optional environment:' \
 		'  BROWSER_ADMIN_TOKEN, BROWSER_TICKET_SECRET, BROWSER_PORT,' \
@@ -53,5 +56,9 @@ push: build
 	docker push $(IMAGE)
 
 test:
-	python3 -m compileall -q app
+	$(PYTHON) -m compileall -q app tests
 	bash -n scripts/*.sh
+	$(PYTEST) -q
+
+test-integration:
+	RUN_INTEGRATION_TESTS=1 $(PYTEST) -q tests/test_integration_docker.py

@@ -27,6 +27,7 @@ DEFAULT_IMAGE = "ghcr.io/cainiaocome/docker-browser:latest"
 class RuntimeErrorWithLogs(RuntimeError):
     def __init__(self, message: str, logs: str | None = None) -> None:
         super().__init__(message)
+        self.message = message
         self.logs = logs
 
 

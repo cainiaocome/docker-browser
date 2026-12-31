@@ -169,7 +169,10 @@ BUTTON_BITS = {"left": 1, "right": 2, "middle": 4}
 
 
 def _key_event_payload(key_spec: str) -> list[dict[str, Any]]:
-    parts = [part.strip() for part in key_spec.split("+") if part.strip()]
+    if key_spec == " ":
+        parts = [" "]
+    else:
+        parts = [part.strip() for part in key_spec.split("+") if part.strip()]
     if not parts:
         raise ValueError("key action requires a key")
     key_name = parts[-1]

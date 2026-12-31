@@ -42,6 +42,8 @@ class SandboxStore:
                 self._sandboxes = {}
                 return
             items = data.get("sandboxes", {}) if isinstance(data, dict) else {}
+            if not isinstance(items, dict):
+                items = {}
             self._sandboxes = {
                 str(key): value
                 for key, value in items.items()

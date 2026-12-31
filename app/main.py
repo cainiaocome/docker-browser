@@ -54,7 +54,7 @@ def require_auth(authorization: str | None = Header(default=None)) -> None:
 
 def public_base_url(request: Request) -> str:
     if settings.public_url:
-        return settings.public_url
+        return settings.public_url.rstrip("/")
     return str(request.base_url).rstrip("/")
 
 
@@ -255,8 +255,8 @@ async def browser_navigate(ref: str, payload: NavigateRequest) -> dict[str, Any]
     sandbox = manager.require_running(ref)
     try:
         result = await cdp.navigate(sandbox, int(sandbox["cdp_port"]), payload.url)
-    except RuntimeError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"navigate failed: {exc}") from exc
     manager.store.update(sandbox["id"], last_active_at=datetime_now())
     return {"ok": True, "result": result}
 
@@ -295,8 +295,8 @@ async def browser_actions(ref: str, payload: ActionsRequest) -> dict[str, Any]:
             payload.actions,
             continue_on_error=payload.continue_on_error,
         )
-    except RuntimeError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"browser actions failed: {exc}") from exc
     manager.store.update(sandbox["id"], last_active_at=datetime_now())
     return result
 
@@ -306,8 +306,8 @@ async def browser_command(ref: str, payload: CommandRequest) -> dict[str, Any]:
     sandbox = manager.require_running(ref)
     try:
         result = await cdp.raw_command(sandbox, int(sandbox["cdp_port"]), payload.method, payload.params)
-    except RuntimeError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"browser command failed: {exc}") from exc
     return {"result": result}
 
 

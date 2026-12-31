@@ -272,13 +272,26 @@ Pinned tags (`latest`, `sha-<short>`, semantic version tags from git tags) are p
 The project uses Python/FastAPI, plain JS, and Docker. There is no frontend build step.
 
 ```bash
-make test           # python compileall + bash -n
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+make test           # compileall, bash -n, syntax and unit/API tests
 make build          # build image locally
 make up             # pull and start via compose
 BROWSER_ADMIN_TOKEN=... uvicorn app.main:app --port 8000  # run controller on host (needs Docker + BROWSER_DATA_DIR + BROWSER_RUNTIME_IMAGE)
 ```
 
-CI publishes multi-tag images to GHCR via [`.github/workflows/publish.yml`](.github/workflows/publish.yml).
+### Tests
+
+`make test` runs the fast test suite without requiring Docker. It covers configuration parsing, ticket signing/verification, persistent state, sandbox lifecycle/reconciliation, filesystem/path safety, CDP command encoding, WebSocket proxying, REST API routes, noVNC session routing, shell scripts, and admin JavaScript syntax.
+
+The noVNC end-to-end regression test requires a local image:
+
+```bash
+make build
+BROWSER_TEST_IMAGE=ghcr.io/cainiaocome/docker-browser:latest make test-integration
+```
+
+CI runs the fast test suite on every push and pull request before publishing multi-tag images to GHCR via [`.github/workflows/publish.yml`](.github/workflows/publish.yml).
 
 ## Security and limitations
 
