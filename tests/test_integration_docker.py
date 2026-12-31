@@ -187,6 +187,21 @@ def test_end_to_end_lifecycle_novnc_and_cdp_websocket():
         assert screenshot.content.startswith(b"\x89PNG\r\n\x1a\n")
         assert struct.unpack(">II", screenshot.content[16:24]) == (1920, 1080)
 
+        # Dark mode is the default; prefers-color-scheme must report dark.
+        dark = client.post(
+            f"/api/sandboxes/{sandbox_id}/browser/command",
+            headers=auth,
+            json={
+                "method": "Runtime.evaluate",
+                "params": {
+                    "expression": "window.matchMedia('(prefers-color-scheme: dark)').matches",
+                    "returnByValue": True,
+                },
+            },
+        )
+        assert dark.status_code == 200, dark.text
+        assert dark.json()["result"]["result"]["value"] is True
+
         # Files API round-trip.
         upload = client.put(
             f"/api/sandboxes/{sandbox_id}/files/uploads/e2e.txt",

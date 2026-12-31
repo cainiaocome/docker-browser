@@ -98,6 +98,16 @@ def test_novnc_and_vnc_ports_match_controller_defaults():
     assert '127.0.0.1:${VNC_PORT}' in novnc
 
 
+def test_chromium_dark_mode_default_and_override_are_supported():
+    chromium = (ROOT / "scripts" / "start_chromium.sh").read_text("utf-8")
+    runtime = (ROOT / "scripts" / "runtime.sh").read_text("utf-8")
+    assert 'BROWSER_DARK_MODE="${BROWSER_DARK_MODE:-true}"' in chromium
+    assert 'BROWSER_DARK_MODE="${BROWSER_DARK_MODE:-true}"' in runtime
+    assert "WebContentsForceDark" in chromium
+    assert "--force-dark-mode" in chromium
+    assert 'case "${BROWSER_DARK_MODE,,}" in' in chromium
+
+
 def test_lightweight_desktop_panel_and_background():
     tint2 = (ROOT / "runtime" / "tint2rc").read_text("utf-8")
     assert "panel_items = TC" in tint2

@@ -35,6 +35,7 @@ def build_settings(data_dir: Path, **overrides) -> Settings:
         "start_timeout_sec": 1,
         "reconcile_interval_sec": 15,
         "runtime_gpu": False,
+        "dark_mode": True,
         "cdp_port": 9223,
         "session_port": 6080,
         "vnc_port": 5900,

@@ -241,6 +241,7 @@ class DockerRuntime:
             "BROWSER_LOCALE": str(sandbox.get("locale") or self.settings.default_locale),
             "BROWSER_DISPLAY": self.settings.display,
         }
+        environment["BROWSER_DARK_MODE"] = "true" if self.settings.dark_mode else "false"
         if self.settings.runtime_gpu:
             environment["BROWSER_GPU"] = "true"
         if sandbox.get("timezone"):

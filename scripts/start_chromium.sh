@@ -8,6 +8,7 @@ BROWSER_WINDOW_HEIGHT="${BROWSER_WINDOW_HEIGHT:-1080}"
 BROWSER_LOCALE="${BROWSER_LOCALE:-en-US}"
 BROWSER_USER_DATA_DIR="${BROWSER_USER_DATA_DIR:-/data/sandbox/browser-profile}"
 BROWSER_DEFAULT_URL="${BROWSER_DEFAULT_URL:-about:blank}"
+BROWSER_DARK_MODE="${BROWSER_DARK_MODE:-true}"
 
 for _ in $(seq 1 100); do
   if [ -S "/tmp/.X11-unix/X${DISPLAY#:}" ]; then
@@ -34,6 +35,15 @@ if [ -n "${NO_PROXY:-}" ]; then
   PROXY_FLAGS+=("--proxy-bypass-list=${NO_PROXY}")
 fi
 
+CHROMIUM_FEATURES="UseOzonePlatform"
+DARK_FLAGS=()
+case "${BROWSER_DARK_MODE,,}" in
+  1|true|yes|on)
+    CHROMIUM_FEATURES="${CHROMIUM_FEATURES},WebContentsForceDark"
+    DARK_FLAGS+=("--force-dark-mode")
+    ;;
+esac
+
 if [ "${BROWSER_GPU:-false}" = "true" ]; then
   GPU_FLAGS=(
     "--ignore-gpu-blocklist"
@@ -49,7 +59,7 @@ fi
 exec "${BROWSER_BIN}" \
   --lang="${BROWSER_LOCALE}" \
   --gtk-version=3 \
-  --enable-features=UseOzonePlatform \
+  --enable-features="${CHROMIUM_FEATURES}" \
   --ozone-platform=x11 \
   --display="${DISPLAY}" \
   --no-sandbox \
@@ -64,6 +74,7 @@ exec "${BROWSER_BIN}" \
   --test-type \
   --hide-crash-restore-bubble \
   --force-color-profile=srgb \
+  "${DARK_FLAGS[@]+"${DARK_FLAGS[@]}"}" \
   "${GPU_FLAGS[@]}" \
   "${PROXY_FLAGS[@]+"${PROXY_FLAGS[@]}"}" \
   --window-position=0,0 \

@@ -17,6 +17,18 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    return default
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str
@@ -39,6 +51,7 @@ class Settings:
     start_timeout_sec: int
     reconcile_interval_sec: int
     runtime_gpu: bool
+    dark_mode: bool
     cdp_port: int
     session_port: int
     vnc_port: int
@@ -88,7 +101,8 @@ def get_settings() -> Settings:
         max_upload_bytes=_env_int("BROWSER_MAX_UPLOAD_BYTES", 100 * 1024 * 1024),
         start_timeout_sec=_env_int("BROWSER_START_TIMEOUT_SEC", 45),
         reconcile_interval_sec=_env_int("BROWSER_RECONCILE_INTERVAL_SEC", 15),
-        runtime_gpu=os.environ.get("BROWSER_GPU", "false").lower() in {"1", "true", "yes", "on"},
+        runtime_gpu=_env_bool("BROWSER_GPU", False),
+        dark_mode=_env_bool("BROWSER_DARK_MODE", True),
         cdp_port=9223,
         session_port=6080,
         vnc_port=5900,

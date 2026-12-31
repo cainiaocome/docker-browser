@@ -43,6 +43,7 @@ def test_defaults_without_environment():
     assert settings.start_timeout_sec == 45
     assert settings.reconcile_interval_sec == 15
     assert settings.runtime_gpu is False
+    assert settings.dark_mode is True
     assert settings.cdp_port == 9223
     assert settings.session_port == 6080
     assert settings.vnc_port == 5900
@@ -70,6 +71,7 @@ def test_explicit_environment_values(monkeypatch: pytest.MonkeyPatch, tmp_path: 
         "BROWSER_START_TIMEOUT_SEC": "12",
         "BROWSER_RECONCILE_INTERVAL_SEC": "30",
         "BROWSER_GPU": "true",
+        "BROWSER_DARK_MODE": "false",
     }
     for key, value in values.items():
         monkeypatch.setenv(key, value)
@@ -94,6 +96,7 @@ def test_explicit_environment_values(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert settings.start_timeout_sec == 12
     assert settings.reconcile_interval_sec == 30
     assert settings.runtime_gpu is True
+    assert settings.dark_mode is False
 
 
 @pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes", "on"])
@@ -108,6 +111,20 @@ def test_bool_false_values(monkeypatch: pytest.MonkeyPatch, value: str):
     monkeypatch.setenv("BROWSER_GPU", value)
     get_settings.cache_clear()
     assert get_settings().runtime_gpu is False
+
+
+@pytest.mark.parametrize("value", ["0", "false", "FALSE", "no", "off"])
+def test_dark_mode_false_values(monkeypatch: pytest.MonkeyPatch, value: str):
+    monkeypatch.setenv("BROWSER_DARK_MODE", value)
+    get_settings.cache_clear()
+    assert get_settings().dark_mode is False
+
+
+@pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes", "on", "", "nonsense"])
+def test_dark_mode_true_values_and_default_fallback(monkeypatch: pytest.MonkeyPatch, value: str):
+    monkeypatch.setenv("BROWSER_DARK_MODE", value)
+    get_settings.cache_clear()
+    assert get_settings().dark_mode is True
 
 
 @pytest.mark.parametrize(
@@ -193,4 +210,5 @@ def test_env_example_values_build_valid_settings(monkeypatch: pytest.MonkeyPatch
     assert settings.app_name == "docker-browser"
     assert settings.default_width == 1920
     assert settings.runtime_gpu is False
+    assert settings.dark_mode is True
     assert settings.data_dir == (tmp_path / "data").resolve()

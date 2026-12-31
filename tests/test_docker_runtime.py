@@ -274,6 +274,7 @@ def test_create_runtime_container_builds_expected_configuration(settings, runtim
     assert env["BROWSER_WINDOW_HEIGHT"] == "720"
     assert env["BROWSER_LOCALE"] == "zh-CN"
     assert env["BROWSER_DISPLAY"] == settings.display
+    assert env["BROWSER_DARK_MODE"] == "true"
     assert env["TZ"] == "Asia/Shanghai"
     assert env["HTTP_PROXY"] == env["http_proxy"] == "http://proxy:8080"
     assert env["HTTPS_PROXY"] == env["https_proxy"] == "http://proxy:8443"
@@ -309,8 +310,16 @@ def test_create_runtime_container_defaults_gpu_and_proxy_no_proxy(settings, runt
     rt_gpu.create_runtime_container(sandbox2, workspace_paths={"base": "/data/sb_2"})
     env2 = rt_gpu._client.containers.create_kwargs[-1]["environment"]
     assert env2["BROWSER_GPU"] == "true"
+    assert env2["BROWSER_DARK_MODE"] == "true"
     assert env2["HTTP_PROXY"] == "http://proxy:8080"
     assert env2["NO_PROXY"] == "localhost,127.0.0.1"
+
+    rt_light = DockerRuntime(replace(settings, dark_mode=False))
+    rt_light._client = FakeDockerClient()
+    rt_light._self_container = None
+    rt_light.create_runtime_container(sandbox, workspace_paths=paths)
+    env3 = rt_light._client.containers.create_kwargs[-1]["environment"]
+    assert env3["BROWSER_DARK_MODE"] == "false"
 
 
 def test_create_runtime_container_failure_cleans_up(settings, runtime):
