@@ -237,7 +237,7 @@ Put variables in `.env` next to `compose.yaml`, or pass them with `docker run -e
 | `BROWSER_DEFAULT_LOCALE` | `en-US` | Default Chromium locale. |
 | `BROWSER_DEFAULT_TIMEZONE` | unset | Default container timezone. |
 | `BROWSER_DARK_MODE` | `true` | Dark Chromium UI plus automatic dark rendering for web contents; set to `false` for default light rendering. |
-| `BROWSER_TICKET_TTL_SEC` | `3600` | Default CDP ticket lifetime. |
+| `BROWSER_TICKET_TTL_SEC` | `31536000` | Default CDP ticket lifetime (365 days). |
 | `BROWSER_SESSION_COOKIE_TTL_SEC` | `43200` | Live-view cookie lifetime (12 hours). |
 | `BROWSER_START_TIMEOUT_SEC` | `45` | How long to wait for a new sandbox's CDP endpoint. |
 | `BROWSER_RECONCILE_INTERVAL_SEC` | `15` | How often the controller reconciles sandboxes with Docker. |

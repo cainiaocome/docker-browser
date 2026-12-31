@@ -521,7 +521,7 @@ def test_cdp_and_session_ticket_endpoints(app_context):
     payload = tickets.verify_ticket(cdp_data["ticket"], sandbox_id, "cdp")
     assert payload["kind"] == "cdp"
     assert payload["exp"] == cdp_data["expires_at"]
-    assert 3500 <= payload["exp"] - payload["iat"] <= 3600
+    assert 31535990 <= payload["exp"] - payload["iat"] <= 31536000
 
     custom = client.post(
         f"/api/sandboxes/{sandbox_id}/cdp/ticket", headers=AUTH, json={"ttl_sec": 60}
@@ -529,7 +529,7 @@ def test_cdp_and_session_ticket_endpoints(app_context):
     assert custom.status_code == 200
     custom_payload = tickets.verify_ticket(custom.json()["ticket"], sandbox_id, "cdp")
     assert 55 <= custom_payload["exp"] - custom_payload["iat"] <= 60
-    for bad_ttl in (29, 604801):
+    for bad_ttl in (29, 31536001):
         assert client.post(
             f"/api/sandboxes/{sandbox_id}/cdp/ticket", headers=AUTH, json={"ttl_sec": bad_ttl}
         ).status_code == 422

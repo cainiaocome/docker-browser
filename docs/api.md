@@ -191,7 +191,7 @@ Response: `{"result": { ...CDP result... }}`.
 
 ### `POST /api/sandboxes/{ref}/cdp/ticket`
 
-Request body: `{"ttl_sec": 3600}` (optional; range 30–604800; default `BROWSER_TICKET_TTL_SEC`).
+Request body: `{"ttl_sec": 31536000}` (optional; range 30–31536000; default `BROWSER_TICKET_TTL_SEC`, 365 days).
 
 Response:
 

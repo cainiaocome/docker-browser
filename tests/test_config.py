@@ -37,7 +37,7 @@ def test_defaults_without_environment():
     assert settings.default_height == 1080
     assert settings.default_locale == "en-US"
     assert settings.default_timezone is None
-    assert settings.ticket_ttl_sec == 3600
+    assert settings.ticket_ttl_sec == 31536000
     assert settings.session_cookie_ttl_sec == 43200
     assert settings.max_upload_bytes == 100 * 1024 * 1024
     assert settings.start_timeout_sec == 45
@@ -132,7 +132,7 @@ def test_dark_mode_true_values_and_default_fallback(monkeypatch: pytest.MonkeyPa
     [
         ("BROWSER_DEFAULT_WIDTH", "default_width", 1920),
         ("BROWSER_DEFAULT_HEIGHT", "default_height", 1080),
-        ("BROWSER_TICKET_TTL_SEC", "ticket_ttl_sec", 3600),
+        ("BROWSER_TICKET_TTL_SEC", "ticket_ttl_sec", 31536000),
         ("BROWSER_SESSION_COOKIE_TTL_SEC", "session_cookie_ttl_sec", 43200),
         ("BROWSER_MAX_UPLOAD_BYTES", "max_upload_bytes", 100 * 1024 * 1024),
         ("BROWSER_START_TIMEOUT_SEC", "start_timeout_sec", 45),

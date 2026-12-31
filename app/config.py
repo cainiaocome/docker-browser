@@ -96,7 +96,7 @@ def get_settings() -> Settings:
         default_height=_env_int("BROWSER_DEFAULT_HEIGHT", 1080),
         default_locale=os.environ.get("BROWSER_DEFAULT_LOCALE", "en-US"),
         default_timezone=(os.environ.get("BROWSER_DEFAULT_TIMEZONE") or "").strip() or None,
-        ticket_ttl_sec=_env_int("BROWSER_TICKET_TTL_SEC", 3600),
+        ticket_ttl_sec=_env_int("BROWSER_TICKET_TTL_SEC", 31536000),
         session_cookie_ttl_sec=_env_int("BROWSER_SESSION_COOKIE_TTL_SEC", 12 * 3600),
         max_upload_bytes=_env_int("BROWSER_MAX_UPLOAD_BYTES", 100 * 1024 * 1024),
         start_timeout_sec=_env_int("BROWSER_START_TIMEOUT_SEC", 45),

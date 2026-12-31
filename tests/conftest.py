@@ -29,7 +29,7 @@ def build_settings(data_dir: Path, **overrides) -> Settings:
         "default_height": 1080,
         "default_locale": "en-US",
         "default_timezone": None,
-        "ticket_ttl_sec": 3600,
+        "ticket_ttl_sec": 31536000,
         "session_cookie_ttl_sec": 43200,
         "max_upload_bytes": 1024,
         "start_timeout_sec": 1,

@@ -59,7 +59,7 @@ class CommandRequest(BaseModel):
 
 
 class CdpTicketRequest(BaseModel):
-    ttl_sec: int | None = Field(default=None, ge=30, le=604800)
+    ttl_sec: int | None = Field(default=None, ge=30, le=31536000)
 
 
 class SessionTicketRequest(BaseModel):
