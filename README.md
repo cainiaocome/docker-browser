@@ -275,7 +275,7 @@ Pinned tags (`latest`, `sha-<short>`, semantic version tags from git tags) are p
 
 ## Development
 
-The controller is a single static Go binary (`CGO_ENABLED=0`, pure Go) with the dashboard embedded; the runtime uses shell scripts and Chromium/Xvfb/noVNC. There is no frontend build step.
+Local development requires Go 1.25 or newer. The controller is a single static Go binary (`CGO_ENABLED=0`, pure Go) with the dashboard embedded; the runtime uses shell scripts and Chromium/Xvfb/noVNC. It uses the official Docker Go SDK (`github.com/moby/moby/client`, built on `github.com/moby/moby/api`) for container orchestration and `github.com/chromedp/cdproto` for typed CDP helpers; the raw CDP command endpoint still passes arbitrary methods through. There is no frontend build step.
 
 ```text
 .

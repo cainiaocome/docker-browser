@@ -2,9 +2,11 @@ package dockerclient
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -41,6 +43,22 @@ func (f *fakeDockerServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	handler := f.handler
 	f.mu.Unlock()
 	status, headers, responseBody := handler(r.Method, r.URL.Path, r.URL.Query(), body)
+	if r.Header.Get("Upgrade") != "" {
+		hijacker, ok := w.(http.Hijacker)
+		if !ok {
+			http.Error(w, "hijacking not supported", http.StatusInternalServerError)
+			return
+		}
+		conn, rw, err := hijacker.Hijack()
+		if err != nil {
+			return
+		}
+		_, _ = fmt.Fprintf(rw, "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Type: application/vnd.docker.multiplexed-stream\r\n\r\n")
+		_, _ = rw.Write(responseBody)
+		_ = rw.Flush()
+		_ = conn.Close()
+		return
+	}
 	for key, values := range headers {
 		for _, value := range values {
 			w.Header().Add(key, value)
@@ -172,11 +190,11 @@ func TestListContainersSendsLabelFilters(t *testing.T) {
 	if request.query.Get("all") != "1" {
 		t.Fatalf("all = %q", request.query.Get("all"))
 	}
-	var filters map[string][]string
+	var filters map[string]map[string]bool
 	if err := json.Unmarshal([]byte(request.query.Get("filters")), &filters); err != nil {
 		t.Fatal(err)
 	}
-	if len(filters["label"]) != 2 {
+	if len(filters["label"]) != 2 || !filters["label"]["docker-browser.managed=true"] || !filters["label"]["docker-browser.sandbox.id=sb_1"] {
 		t.Fatalf("filters = %+v", filters)
 	}
 }
@@ -292,7 +310,9 @@ func TestExecStartInspectAndArchive(t *testing.T) {
 			if query.Get("path") != "/tmp/file.png" {
 				return 400, nil, []byte("bad path")
 			}
-			return 200, nil, []byte("tar-bytes")
+			headers := http.Header{}
+			headers.Set("X-Docker-Container-Path-Stat", base64.StdEncoding.EncodeToString([]byte(`{"name":"file.png"}`)))
+			return 200, headers, []byte("tar-bytes")
 		}
 		return 500, nil, []byte("unexpected " + method + " " + path)
 	})
@@ -328,21 +348,5 @@ func TestNotFoundAndAPIError(t *testing.T) {
 	err := client.StartContainer(context.Background(), "bad")
 	if err == nil || !strings.Contains(err.Error(), "exploded") {
 		t.Fatalf("expected API error, got %v", err)
-	}
-}
-
-func TestSplitImageRef(t *testing.T) {
-	cases := map[string][2]string{
-		"alpine":                        {"alpine", ""},
-		"alpine:3.19":                   {"alpine", "3.19"},
-		"ghcr.io/a/b:latest":            {"ghcr.io/a/b", "latest"},
-		"localhost:5000/repo/image:tag": {"localhost:5000/repo/image", "tag"},
-		"localhost:5000/repo/image":     {"localhost:5000/repo/image", ""},
-	}
-	for input, expected := range cases {
-		repo, tag := splitImageRef(input)
-		if repo != expected[0] || tag != expected[1] {
-			t.Errorf("%q -> %q %q", input, repo, tag)
-		}
 	}
 }

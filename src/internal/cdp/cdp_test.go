@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/cainiaocome/docker-browser/src/internal/store"
+	"github.com/chromedp/cdproto/input"
 	"github.com/gorilla/websocket"
 )
 
@@ -397,39 +398,39 @@ func TestKeyEventPayloads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if enter[0]["type"] != "keyDown" || enter[0]["key"] != "Enter" || enter[0]["code"] != "Enter" ||
-		enter[0]["windowsVirtualKeyCode"] != 13 || enter[0]["text"] != "\r" || enter[1]["type"] != "keyUp" {
+	if enter[0].Type != input.DispatchKeyEventTypeKeyDown || enter[0].Key != "Enter" || enter[0].Code != "Enter" ||
+		enter[0].WindowsVirtualKeyCode != 13 || enter[0].Text != "\r" || enter[1].Type != input.DispatchKeyEventTypeKeyUp {
 		t.Fatalf("enter = %#v", enter)
 	}
 	space, _ := keyEventPayload(" ")
-	if space[0]["key"] != " " || space[0]["code"] != "Space" || space[0]["text"] != " " {
+	if space[0].Key != " " || space[0].Code != "Space" || space[0].Text != " " {
 		t.Fatalf("space = %#v", space)
 	}
 	letter, _ := keyEventPayload("a")
-	if letter[0]["key"] != "a" || letter[0]["code"] != "KeyA" || letter[0]["windowsVirtualKeyCode"] != int('A') || letter[0]["text"] != "a" || letter[0]["type"] != "keyDown" {
+	if letter[0].Key != "a" || letter[0].Code != "KeyA" || letter[0].WindowsVirtualKeyCode != int64('A') || letter[0].Text != "a" || letter[0].Type != input.DispatchKeyEventTypeKeyDown {
 		t.Fatalf("letter = %#v", letter)
 	}
 	shifted, _ := keyEventPayload("Shift+a")
-	if shifted[0]["key"] != "A" || shifted[0]["text"] != "A" || shifted[0]["modifiers"] != 8 {
+	if shifted[0].Key != "A" || shifted[0].Text != "A" || shifted[0].Modifiers != 8 {
 		t.Fatalf("shifted = %#v", shifted)
 	}
 	combo, _ := keyEventPayload("Control+Shift+A")
-	if combo[0]["modifiers"] != 10 || combo[0]["key"] != "A" || combo[0]["type"] != "keyDown" {
+	if combo[0].Modifiers != 10 || combo[0].Key != "A" || combo[0].Type != input.DispatchKeyEventTypeKeyDown {
 		t.Fatalf("combo = %#v", combo)
 	}
-	if _, ok := combo[0]["text"]; ok {
+	if combo[0].Text != "" {
 		t.Fatalf("modified combo should not contain text: %#v", combo[0])
 	}
 	digit, _ := keyEventPayload("5")
-	if digit[0]["code"] != "Digit5" || digit[0]["windowsVirtualKeyCode"] != int('5') {
+	if digit[0].Code != "Digit5" || digit[0].WindowsVirtualKeyCode != int64('5') {
 		t.Fatalf("digit = %#v", digit)
 	}
 	symbol, _ := keyEventPayload("!")
-	if symbol[0]["code"] != "" || symbol[0]["windowsVirtualKeyCode"] != int('!') || symbol[0]["text"] != "!" {
+	if symbol[0].Code != "" || symbol[0].WindowsVirtualKeyCode != int64('!') || symbol[0].Text != "!" {
 		t.Fatalf("symbol = %#v", symbol)
 	}
 	arrow, _ := keyEventPayload("ArrowDown")
-	if arrow[0]["type"] != "rawKeyDown" || arrow[0]["key"] != "ArrowDown" {
+	if arrow[0].Type != input.DispatchKeyEventTypeRawKeyDown || arrow[0].Key != "ArrowDown" {
 		t.Fatalf("arrow = %#v", arrow)
 	}
 	for _, bad := range []string{"", "++", "Control+", "NotAKey", "Hyper+a"} {
@@ -452,6 +453,9 @@ func (r *recordingConnection) Call(ctx context.Context, method string, params ma
 	r.mu.Unlock()
 	if err != nil {
 		return nil, err
+	}
+	if method == "Page.navigate" {
+		return map[string]interface{}{"frameId": "frame-1"}, nil
 	}
 	return map[string]interface{}{"method": method}, nil
 }
@@ -490,7 +494,7 @@ func TestDispatchActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	lastThree := conn.calls[len(conn.calls)-3:]
-	if lastThree[0].params["type"] != "mouseMoved" || lastThree[1].params["button"] != "left" || lastThree[1].params["buttons"] != 1 || lastThree[2].params["type"] != "mouseReleased" {
+	if lastThree[0].params["type"] != "mouseMoved" || lastThree[1].params["button"] != "left" || lastThree[1].params["buttons"] != float64(1) || lastThree[2].params["type"] != "mouseReleased" {
 		t.Fatalf("click calls = %#v", lastThree)
 	}
 	if err := dispatchAction(ctx, conn, Action{Type: "click", X: floatPtr(1), Y: floatPtr(2), Button: stringPointer("weird")}); err != nil {
@@ -502,7 +506,7 @@ func TestDispatchActions(t *testing.T) {
 	if err := dispatchAction(ctx, conn, Action{Type: "click", X: floatPtr(1), Y: floatPtr(2), Button: stringPointer("RIGHT")}); err != nil {
 		t.Fatal(err)
 	}
-	if conn.calls[len(conn.calls)-2].params["button"] != "right" || conn.calls[len(conn.calls)-2].params["buttons"] != 2 {
+	if conn.calls[len(conn.calls)-2].params["button"] != "right" || conn.calls[len(conn.calls)-2].params["buttons"] != float64(2) {
 		t.Fatalf("right click = %#v", conn.calls[len(conn.calls)-2])
 	}
 	if err := dispatchAction(ctx, conn, Action{Type: "type", Text: stringPointer("hello")}); err != nil {
@@ -629,7 +633,7 @@ func TestNavigateScreenshotAndRawCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result["method"] != "Page.navigate" {
+	if result["frameId"] != "frame-1" {
 		t.Fatalf("result = %#v", result)
 	}
 	last := conn.calls[len(conn.calls)-1]
@@ -654,7 +658,7 @@ func TestNavigateScreenshotAndRawCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	last = conn.calls[len(conn.calls)-1]
-	if last.params["format"] != "jpeg" || last.params["quality"] != 55 {
+	if last.params["format"] != "jpeg" || last.params["quality"] != float64(55) {
 		t.Fatalf("jpeg params = %#v", last.params)
 	}
 	raw, err := RawCommand(context.Background(), sandbox, 9223, "Runtime.evaluate", map[string]interface{}{"expression": "1"})
@@ -689,6 +693,48 @@ func (s *scriptedConnection) Call(ctx context.Context, method string, params map
 }
 
 func (s *scriptedConnection) Close() error { return nil }
+
+type flakyScreenshotConnection struct {
+	calls *int
+}
+
+func (f *flakyScreenshotConnection) Call(ctx context.Context, method string, params map[string]interface{}, timeout time.Duration) (map[string]interface{}, error) {
+	*f.calls++
+	if *f.calls == 1 {
+		return nil, errors.New("Not attached to an active page")
+	}
+	if method == "Page.captureScreenshot" {
+		return map[string]interface{}{"data": base64.StdEncoding.EncodeToString([]byte("retried-png"))}, nil
+	}
+	return map[string]interface{}{}, nil
+}
+
+func (f *flakyScreenshotConnection) Close() error { return nil }
+
+func TestPageScreenshotRetriesTransientAttachError(t *testing.T) {
+	oldPageWS := pageWSURLFunc
+	oldOpen := openConnection
+	t.Cleanup(func() {
+		pageWSURLFunc = oldPageWS
+		openConnection = oldOpen
+	})
+	pageWSURLFunc = func(ctx context.Context, sandbox store.Sandbox, cdpPort int) (string, error) {
+		return "ws://page", nil
+	}
+	calls := 0
+	opens := 0
+	openConnection = func(ctx context.Context, wsURL string) (Connection, error) {
+		opens++
+		return &flakyScreenshotConnection{calls: &calls}, nil
+	}
+	png, err := PageScreenshot(context.Background(), testSandbox("172.18.0.5", 9223), 9223, "png", 80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(png) != "retried-png" || calls != 2 || opens != 2 {
+		t.Fatalf("png=%q calls=%d opens=%d", png, calls, opens)
+	}
+}
 
 func TestPageScreenshotRejectsEmptyData(t *testing.T) {
 	oldPageWS := pageWSURLFunc

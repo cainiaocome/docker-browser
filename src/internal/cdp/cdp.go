@@ -2,7 +2,6 @@ package cdp
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +14,11 @@ import (
 
 	"github.com/cainiaocome/docker-browser/src/internal/store"
 	"github.com/cainiaocome/docker-browser/src/internal/wsproxy"
+	"github.com/chromedp/cdproto/cdp"
+	cdpjson "github.com/chromedp/cdproto/cdp/jsonv2"
+	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/cdproto/target"
 	"github.com/gorilla/websocket"
 )
 
@@ -148,7 +152,7 @@ func PageWSURL(ctx context.Context, sandbox store.Sandbox, cdpPort int) (string,
 			if openErr != nil {
 				err = openErr
 			} else {
-				_, callErr := conn.Call(ctx, "Target.createTarget", map[string]interface{}{"url": "about:blank"}, 0)
+				_, callErr := callTyped(ctx, conn, 0, target.CreateTarget, target.CreateTargetParams{URL: "about:blank"})
 				_ = conn.Close()
 				err = callErr
 			}
@@ -161,8 +165,8 @@ func PageWSURL(ctx context.Context, sandbox store.Sandbox, cdpPort int) (string,
 	if len(targets) == 0 {
 		return "", errors.New("no browser page is open")
 	}
-	target := targets[0]
-	wsURL, ok := target["webSocketDebuggerUrl"].(string)
+	targetInfo := targets[0]
+	wsURL, ok := targetInfo["webSocketDebuggerUrl"].(string)
 	if !ok || wsURL == "" {
 		return "", errors.New("page target has no WebSocket debugger URL")
 	}
@@ -281,6 +285,87 @@ func numericID(value interface{}) (float64, error) {
 	}
 }
 
+// sessionAdapter adapts the map-based CDP connection to the typed cdproto
+// Session interface. Helpers use cdproto command definitions, while raw
+// commands continue to pass arbitrary JSON through the same connection.
+type sessionAdapter struct {
+	caller  Caller
+	timeout time.Duration
+}
+
+func (s *sessionAdapter) Call(ctx context.Context, method string, params, result any) error {
+	paramsMap, err := paramsToMap(params)
+	if err != nil {
+		return err
+	}
+	response, err := s.caller.Call(ctx, method, paramsMap, s.timeout)
+	if err != nil {
+		return err
+	}
+	if result == nil {
+		return nil
+	}
+	encoded, err := json.Marshal(response)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(encoded, result)
+}
+
+func (s *sessionAdapter) Subscribe(string) (<-chan cdpjson.Value, func()) {
+	events := make(chan cdpjson.Value)
+	close(events)
+	return events, func() {}
+}
+
+func paramsToMap(params any) (map[string]interface{}, error) {
+	if params == nil {
+		return map[string]interface{}{}, nil
+	}
+	if typed, ok := params.(map[string]interface{}); ok {
+		if typed == nil {
+			return map[string]interface{}{}, nil
+		}
+		return typed, nil
+	}
+	encoded, err := json.Marshal(params)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]interface{}
+	if err := json.Unmarshal(encoded, &out); err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = map[string]interface{}{}
+	}
+	// Mouse wheel events require both delta fields; omitzero drops zero values.
+	if mouse, ok := params.(input.DispatchMouseEventParams); ok && mouse.Type == input.DispatchMouseEventTypeMouseWheel {
+		out["deltaX"] = mouse.DeltaX
+		out["deltaY"] = mouse.DeltaY
+	}
+	return out, nil
+}
+
+func resultToMap(result any) (map[string]interface{}, error) {
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]interface{}
+	if err := json.Unmarshal(encoded, &out); err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = map[string]interface{}{}
+	}
+	return out, nil
+}
+
+func callTyped[P, R any](ctx context.Context, caller Caller, timeout time.Duration, command cdp.Command[P, R], params P) (R, error) {
+	return cdp.Call(ctx, &sessionAdapter{caller: caller, timeout: timeout}, command, params)
+}
+
 func Navigate(ctx context.Context, sandbox store.Sandbox, cdpPort int, targetURL string) (map[string]interface{}, error) {
 	wsURL, err := pageWSURLFunc(ctx, sandbox, cdpPort)
 	if err != nil {
@@ -291,7 +376,11 @@ func Navigate(ctx context.Context, sandbox store.Sandbox, cdpPort int, targetURL
 		return nil, err
 	}
 	defer conn.Close()
-	return conn.Call(ctx, "Page.navigate", map[string]interface{}{"url": targetURL}, 0)
+	result, err := callTyped(ctx, conn, 0, page.Navigate, page.NavigateParams{URL: targetURL})
+	if err != nil {
+		return nil, err
+	}
+	return resultToMap(result)
 }
 
 func PageScreenshot(ctx context.Context, sandbox store.Sandbox, cdpPort int, imageFormat string, quality int) ([]byte, error) {
@@ -299,28 +388,40 @@ func PageScreenshot(ctx context.Context, sandbox store.Sandbox, cdpPort int, ima
 	if err != nil {
 		return nil, err
 	}
-	conn, err := openConnection(ctx, wsURL)
-	if err != nil {
-		return nil, err
+	fromSurface := true
+	params := page.CaptureScreenshotParams{
+		Format:      page.CaptureScreenshotFormat(imageFormat),
+		FromSurface: &fromSurface,
 	}
-	defer conn.Close()
-	params := map[string]interface{}{"format": imageFormat, "fromSurface": true}
 	if imageFormat == "jpeg" {
-		params["quality"] = quality
+		q := int64(quality)
+		params.Quality = &q
 	}
-	result, err := conn.Call(ctx, "Page.captureScreenshot", params, 25*time.Second)
-	if err != nil {
-		return nil, err
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		conn, err := openConnection(ctx, wsURL)
+		if err != nil {
+			return nil, err
+		}
+		result, callErr := callTyped(ctx, conn, 25*time.Second, page.CaptureScreenshot, params)
+		_ = conn.Close()
+		if callErr == nil {
+			if len(result.Data) == 0 {
+				return nil, errors.New("browser returned an empty screenshot")
+			}
+			return result.Data, nil
+		}
+		lastErr = callErr
+		if !strings.Contains(strings.ToLower(callErr.Error()), "not attached to an active page") {
+			return nil, callErr
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * 50 * time.Millisecond):
+		}
 	}
-	data, _ := result["data"].(string)
-	if data == "" {
-		return nil, errors.New("browser returned an empty screenshot")
-	}
-	decoded, err := base64.StdEncoding.DecodeString(data)
-	if err != nil {
-		return nil, err
-	}
-	return decoded, nil
+	return nil, lastErr
 }
 
 func RawCommand(ctx context.Context, sandbox store.Sandbox, cdpPort int, method string, params map[string]interface{}) (map[string]interface{}, error) {
@@ -342,7 +443,7 @@ func RawCommand(ctx context.Context, sandbox store.Sandbox, cdpPort int, method 
 var specialKeys = map[string]struct {
 	key  string
 	code string
-	vk   int
+	vk   int64
 }{
 	"enter":      {"Enter", "Enter", 13},
 	"return":     {"Enter", "Enter", 13},
@@ -377,9 +478,9 @@ var modifierBits = map[string]int{
 	"shift":   8,
 }
 
-var buttonBits = map[string]int{"left": 1, "right": 2, "middle": 4}
+var buttonBits = map[string]int64{"left": 1, "right": 2, "middle": 4}
 
-func keyEventPayload(keySpec string) ([]map[string]interface{}, error) {
+func keyEventPayload(keySpec string) ([]input.DispatchKeyEventParams, error) {
 	var parts []string
 	if keySpec == " " {
 		parts = []string{" "}
@@ -406,7 +507,7 @@ func keyEventPayload(keySpec string) ([]map[string]interface{}, error) {
 	lookup := strings.ToLower(keyName)
 	key := ""
 	code := ""
-	vk := 0
+	vk := int64(0)
 	text := ""
 	if special, ok := specialKeys[lookup]; ok {
 		key = special.key
@@ -424,16 +525,16 @@ func keyEventPayload(keySpec string) ([]map[string]interface{}, error) {
 		case unicode.IsLetter(r):
 			upper := unicode.ToUpper(r)
 			code = "Key" + string(upper)
-			vk = int(upper)
+			vk = int64(upper)
 			if modifiers&8 != 0 {
 				key = string(upper)
 			}
 		case unicode.IsDigit(r):
 			code = "Digit" + keyName
-			vk = int(r)
+			vk = int64(r)
 		default:
 			code = ""
-			vk = int(r)
+			vk = int64(r)
 		}
 		if modifiers&(1|2|4) != 0 {
 			text = ""
@@ -443,31 +544,31 @@ func keyEventPayload(keySpec string) ([]map[string]interface{}, error) {
 	} else {
 		return nil, fmt.Errorf("unsupported key %q", keyName)
 	}
-	downType := "rawKeyDown"
+	downType := input.DispatchKeyEventTypeRawKeyDown
 	if modifiers != 0 || text != "" {
-		downType = "keyDown"
+		downType = input.DispatchKeyEventTypeKeyDown
 	}
-	down := map[string]interface{}{
-		"type":                  downType,
-		"key":                   key,
-		"code":                  code,
-		"windowsVirtualKeyCode": vk,
-		"nativeVirtualKeyCode":  vk,
-		"modifiers":             modifiers,
+	down := input.DispatchKeyEventParams{
+		Type:                  downType,
+		Key:                   key,
+		Code:                  code,
+		WindowsVirtualKeyCode: vk,
+		NativeVirtualKeyCode:  vk,
+		Modifiers:             int64(modifiers),
 	}
 	if text != "" {
-		down["text"] = text
-		down["unmodifiedText"] = text
+		down.Text = text
+		down.UnmodifiedText = text
 	}
-	up := map[string]interface{}{
-		"type":                  "keyUp",
-		"key":                   key,
-		"code":                  code,
-		"windowsVirtualKeyCode": vk,
-		"nativeVirtualKeyCode":  vk,
-		"modifiers":             modifiers,
+	up := input.DispatchKeyEventParams{
+		Type:                  input.DispatchKeyEventTypeKeyUp,
+		Key:                   key,
+		Code:                  code,
+		WindowsVirtualKeyCode: vk,
+		NativeVirtualKeyCode:  vk,
+		Modifiers:             int64(modifiers),
 	}
-	return []map[string]interface{}{down, up}, nil
+	return []input.DispatchKeyEventParams{down, up}, nil
 }
 
 type Action struct {
@@ -503,11 +604,11 @@ func dispatchAction(ctx context.Context, conn Caller, action Action) error {
 		if action.URL == nil || *action.URL == "" {
 			return errors.New("goto action requires url")
 		}
-		_, err := conn.Call(ctx, "Page.navigate", map[string]interface{}{"url": *action.URL}, 0)
+		_, err := callTyped(ctx, conn, 0, page.Navigate, page.NavigateParams{URL: *action.URL})
 		return err
 	}
 	if actionType == "reload" {
-		_, err := conn.Call(ctx, "Page.reload", map[string]interface{}{}, 0)
+		_, err := callTyped(ctx, conn, 0, page.Reload, page.ReloadParams{})
 		return err
 	}
 	if actionType == "click" {
@@ -523,20 +624,33 @@ func dispatchAction(ctx context.Context, conn Caller, action Action) error {
 			buttonName = "left"
 			buttons = buttonBits["left"]
 		}
+		button := input.MouseButton(buttonName)
 		x, y := *action.X, *action.Y
-		if _, err := conn.Call(ctx, "Input.dispatchMouseEvent", map[string]interface{}{
-			"type": "mouseMoved", "x": x, "y": y, "button": "none", "buttons": 0,
-		}, 0); err != nil {
+		if _, err := callTyped(ctx, conn, 0, input.DispatchMouseEvent, input.DispatchMouseEventParams{
+			Type:   input.DispatchMouseEventTypeMouseMoved,
+			X:      x,
+			Y:      y,
+			Button: input.MouseButtonNone,
+		}); err != nil {
 			return err
 		}
-		if _, err := conn.Call(ctx, "Input.dispatchMouseEvent", map[string]interface{}{
-			"type": "mousePressed", "x": x, "y": y, "button": buttonName, "buttons": buttons, "clickCount": 1,
-		}, 0); err != nil {
+		if _, err := callTyped(ctx, conn, 0, input.DispatchMouseEvent, input.DispatchMouseEventParams{
+			Type:       input.DispatchMouseEventTypeMousePressed,
+			X:          x,
+			Y:          y,
+			Button:     button,
+			Buttons:    buttons,
+			ClickCount: 1,
+		}); err != nil {
 			return err
 		}
-		_, err := conn.Call(ctx, "Input.dispatchMouseEvent", map[string]interface{}{
-			"type": "mouseReleased", "x": x, "y": y, "button": buttonName, "buttons": 0, "clickCount": 1,
-		}, 0)
+		_, err := callTyped(ctx, conn, 0, input.DispatchMouseEvent, input.DispatchMouseEventParams{
+			Type:       input.DispatchMouseEventTypeMouseReleased,
+			X:          x,
+			Y:          y,
+			Button:     button,
+			ClickCount: 1,
+		})
 		return err
 	}
 	if actionType == "type" || actionType == "insert_text" {
@@ -546,7 +660,7 @@ func dispatchAction(ctx context.Context, conn Caller, action Action) error {
 		if *action.Text == "" {
 			return nil
 		}
-		_, err := conn.Call(ctx, "Input.insertText", map[string]interface{}{"text": *action.Text}, 0)
+		_, err := callTyped(ctx, conn, 0, input.InsertText, input.InsertTextParams{Text: *action.Text})
 		return err
 	}
 	if actionType == "key" {
@@ -558,7 +672,7 @@ func dispatchAction(ctx context.Context, conn Caller, action Action) error {
 			return err
 		}
 		for _, event := range events {
-			if _, err := conn.Call(ctx, "Input.dispatchKeyEvent", event, 0); err != nil {
+			if _, err := callTyped(ctx, conn, 0, input.DispatchKeyEvent, event); err != nil {
 				return err
 			}
 		}
@@ -581,9 +695,13 @@ func dispatchAction(ctx context.Context, conn Caller, action Action) error {
 		if action.DeltaY != nil {
 			deltaY = *action.DeltaY
 		}
-		_, err := conn.Call(ctx, "Input.dispatchMouseEvent", map[string]interface{}{
-			"type": "mouseWheel", "x": x, "y": y, "deltaX": deltaX, "deltaY": deltaY,
-		}, 0)
+		_, err := callTyped(ctx, conn, 0, input.DispatchMouseEvent, input.DispatchMouseEventParams{
+			Type:   input.DispatchMouseEventTypeMouseWheel,
+			X:      x,
+			Y:      y,
+			DeltaX: deltaX,
+			DeltaY: deltaY,
+		})
 		return err
 	}
 	return fmt.Errorf("unsupported action type %q", action.Type)

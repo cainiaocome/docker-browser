@@ -246,6 +246,30 @@ func TestEndToEndLifecycleNoVNCAndCDPWebSocket(t *testing.T) {
 		t.Fatalf("dark mode result = %v", commandResult)
 	}
 
+	// Typed CDP helpers (navigate, page screenshot, actions) against real Chromium.
+	dataURL := "data:text/html,<html><body style='background:%23123456'><h1>typed CDP</h1></body></html>"
+	status, body, _ = requestBytes(client, http.MethodPost, baseURL+"/api/sandboxes/"+sandboxID+"/browser/navigate", auth, []byte(`{"url":"`+dataURL+`"}`), 30*time.Second)
+	if status != 200 {
+		t.Fatalf("navigate status=%d body=%s", status, body)
+	}
+	status, body, _ = requestBytes(client, http.MethodGet, baseURL+"/api/sandboxes/"+sandboxID+"/browser/screenshot?type=page&format=png", auth, nil, 60*time.Second)
+	if status != 200 {
+		t.Fatalf("page screenshot status=%d body=%s", status, body)
+	}
+	if width, height := pngDimensions(body); width <= 0 || height <= 0 {
+		t.Fatalf("page screenshot dimensions = %dx%d", width, height)
+	}
+	actionsBody := `{"actions":[{"type":"navigate","url":"` + dataURL + `"},{"type":"type","text":"abc"},{"type":"key","key":"Enter"},{"type":"click","x":10,"y":20},{"type":"scroll","delta_y":10}],"continue_on_error":false}`
+	status, body, _ = requestBytes(client, http.MethodPost, baseURL+"/api/sandboxes/"+sandboxID+"/browser/actions", auth, []byte(actionsBody), 60*time.Second)
+	if status != 200 {
+		t.Fatalf("actions status=%d body=%s", status, body)
+	}
+	var actionsResult map[string]interface{}
+	_ = json.Unmarshal(body, &actionsResult)
+	if actionsResult["ok"] != true || actionsResult["executed"] != float64(5) {
+		t.Fatalf("actions result = %v", actionsResult)
+	}
+
 	// Files API round-trip.
 	status, body, _ = requestBytes(client, http.MethodPut, baseURL+"/api/sandboxes/"+sandboxID+"/files/uploads/e2e.txt", auth, []byte("integration"), 30*time.Second)
 	if status != 200 {
