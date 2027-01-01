@@ -25,6 +25,10 @@ import (
 
 var ErrNotFound = errors.New("not found")
 
+// DefaultRestartPolicy keeps browser sandbox containers alive across Docker
+// daemon and host restarts. Dashboard stop/delete still removes the container.
+const DefaultRestartPolicy = "unless-stopped"
+
 type ContainerSummary struct {
 	ID     string
 	Names  []string
@@ -78,14 +82,15 @@ type MountSpec struct {
 }
 
 type CreateContainerRequest struct {
-	Image   string
-	Cmd     []string
-	Name    string
-	Env     map[string]string
-	Labels  map[string]string
-	Network string
-	Mounts  []MountSpec
-	ShmSize int64
+	Image         string
+	Cmd           []string
+	Name          string
+	Env           map[string]string
+	Labels        map[string]string
+	Network       string
+	Mounts        []MountSpec
+	ShmSize       int64
+	RestartPolicy string
 }
 
 type Client struct {
@@ -308,10 +313,15 @@ func (c *Client) CreateContainer(ctx context.Context, req CreateContainerRequest
 		Env:    env,
 		Labels: cloneMap(req.Labels),
 	}
+	restartPolicy := strings.TrimSpace(req.RestartPolicy)
+	if restartPolicy == "" {
+		restartPolicy = DefaultRestartPolicy
+	}
 	hostConfig := &container.HostConfig{
-		NetworkMode: container.NetworkMode(req.Network),
-		Mounts:      mounts,
-		ShmSize:     req.ShmSize,
+		NetworkMode:   container.NetworkMode(req.Network),
+		Mounts:        mounts,
+		ShmSize:       req.ShmSize,
+		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyMode(restartPolicy)},
 	}
 	var networkingConfig *network.NetworkingConfig
 	if req.Network != "" {

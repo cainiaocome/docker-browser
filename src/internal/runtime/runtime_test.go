@@ -404,8 +404,8 @@ func TestCreateRuntimeContainerBuildsExpectedConfiguration(t *testing.T) {
 	if req.Labels[ManagedLabel] != "true" || req.Labels[SandboxLabel] != "sb_1234" {
 		t.Fatalf("labels = %v", req.Labels)
 	}
-	if req.ShmSize != 1024*1024*1024 {
-		t.Fatalf("shm = %d", req.ShmSize)
+	if req.ShmSize != 1024*1024*1024 || req.RestartPolicy != "unless-stopped" {
+		t.Fatalf("shm=%d restart policy=%q", req.ShmSize, req.RestartPolicy)
 	}
 	if len(req.Mounts) != 1 || req.Mounts[0].Type != "bind" || req.Mounts[0].Source != filepath.Clean(settings.DataDir) || req.Mounts[0].Target != settings.DataDir {
 		t.Fatalf("mounts = %+v", req.Mounts)

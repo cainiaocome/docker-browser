@@ -245,6 +245,10 @@ func TestInspectContainerAndCreateStartStopRemove(t *testing.T) {
 	if hostConfig["NetworkMode"] != "net" || hostConfig["ShmSize"].(float64) != 1234 {
 		t.Fatalf("host config = %+v", hostConfig)
 	}
+	restartPolicy, ok := hostConfig["RestartPolicy"].(map[string]interface{})
+	if !ok || restartPolicy["Name"] != "unless-stopped" {
+		t.Fatalf("restart policy = %#v", hostConfig["RestartPolicy"])
+	}
 	if err := client.StartContainer(context.Background(), "new-id"); err != nil {
 		t.Fatal(err)
 	}

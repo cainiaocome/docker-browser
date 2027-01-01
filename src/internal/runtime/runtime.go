@@ -516,7 +516,8 @@ func (r *DockerRuntime) CreateRuntimeContainer(sandbox store.Sandbox, workspaceP
 			Target:   settings.DataDir,
 			ReadOnly: false,
 		}},
-		ShmSize: 1024 * 1024 * 1024,
+		ShmSize:       1024 * 1024 * 1024,
+		RestartPolicy: dockerclient.DefaultRestartPolicy,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

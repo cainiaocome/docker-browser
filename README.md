@@ -331,6 +331,7 @@ CI sets up Go, runs `go vet`, shell syntax checks, and the Go test suite on ever
 - The controller needs access to `/var/run/docker.sock`, which is effectively root on the Docker host. Protect the controller API and token accordingly.
 - Admin tokens, ticket secrets, ticketed CDP URLs, and live-view URLs grant access to browsers; keep them private.
 - A runtime container stop does not suspend memory; it removes the container and keeps the on-disk profile/files.
+- Runtime containers use the Docker restart policy `unless-stopped`, so they survive Docker daemon or host restarts; the controller reconciles their state and addresses when it comes back. Dashboard Stop/Restart/Delete still removes the container deliberately.
 - Browser logins may expire or fail to restore depending on the site; profile persistence is best-effort.
 - Only `linux/amd64` images are published by the default workflow.
 
