@@ -263,3 +263,27 @@ func TestEnvFileIsIgnored(t *testing.T) {
 		t.Fatalf(".gitignore missing env rules: %v", lines)
 	}
 }
+
+func TestMakefileRemovesManagedSandboxesBeforeComposeDown(t *testing.T) {
+	makefile := readRepo(t, repoPath(t, "Makefile"))
+	help := makefile
+	if !strings.Contains(help, "make down") || !strings.Contains(help, "make destroy") {
+		t.Fatal("Makefile help missing lifecycle targets")
+	}
+	for _, expected := range []string{
+		"cleanup-sandboxes:",
+		"docker ps -aq --filter label=docker-browser.managed=true",
+		"docker rm -f $$containers",
+		"down: cleanup-sandboxes",
+		"destroy: cleanup-sandboxes",
+		"$(COMPOSE) down -v --remove-orphans",
+	} {
+		if !strings.Contains(makefile, expected) {
+			t.Errorf("Makefile missing %q", expected)
+		}
+	}
+	if !strings.Contains(strings.ToLower(makefile), "browser sandbox containers") ||
+		!strings.Contains(strings.ToLower(makefile), "deletes all data") {
+		t.Error("Makefile help should explain down/destroy data behavior")
+	}
+}

@@ -3,7 +3,7 @@ COMPOSE ?= docker compose
 IMAGE ?= ghcr.io/cainiaocome/docker-browser:latest
 GO ?= go
 
-.PHONY: help up down restart destroy pull logs ps build push test test-integration
+.PHONY: help up down restart destroy cleanup-sandboxes pull logs ps build push test test-integration
 
 help:
 	@printf '%s\n' \
@@ -11,9 +11,9 @@ help:
 		'' \
 		'Usage:' \
 		'  make up        Pull the latest image and start the service' \
-		'  make down      Stop and remove the service container' \
-		'  make restart   Pull and recreate the service container' \
-		'  make destroy   Stop and remove the container, network, and data volume' \
+		'  make down      Stop and remove the controller and all browser sandbox containers (keeps data)' \
+		'  make restart   Pull and recreate the controller (sandbox containers are left running)' \
+		'  make destroy   Force-remove all containers, network, and data volume (deletes all data)' \
 		'  make pull      Pull the configured image' \
 		'  make logs      Follow service logs' \
 		'  make ps        Show service status' \
@@ -30,13 +30,20 @@ help:
 up: pull
 	$(COMPOSE) up -d
 
-down:
+cleanup-sandboxes:
+	@containers="$$(docker ps -aq --filter label=docker-browser.managed=true)"; \
+	if [ -n "$$containers" ]; then \
+		echo "Removing managed browser sandbox containers"; \
+		docker rm -f $$containers >/dev/null; \
+	fi
+
+down: cleanup-sandboxes
 	$(COMPOSE) down --remove-orphans
 
 restart: pull
 	$(COMPOSE) up -d --force-recreate --remove-orphans
 
-destroy:
+destroy: cleanup-sandboxes
 	$(COMPOSE) down -v --remove-orphans
 
 pull:

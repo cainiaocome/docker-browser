@@ -53,6 +53,14 @@ make logs      # optional: follow logs
 make help      # list all targets
 ```
 
+Lifecycle targets:
+
+```bash
+make down      # stops controller and all sandbox browser containers; keeps data volume
+make destroy   # removes all containers, network, and the data volume (all browser data is lost)
+make restart   # pulls and recreates the controller; sandbox containers are left running
+```
+
 Open <http://localhost:8000/admin> and sign in with your `BROWSER_ADMIN_TOKEN` (default: `dev-admin-token`).
 
 Create a sandbox, click **Live view**, and watch Chromium appear in noVNC. Click **Copy CDP URL** to copy the WebSocket endpoint for your agent.
